@@ -1,0 +1,17 @@
+# Local dev: copy to .dev.vars. Production: Cloudflare Pages → Settings → Variables and Secrets.
+# Google Sheet (the ID is the long string in the sheet URL between /d/ and /edit)
+GOOGLE_SHEET_ID=
+# Service account (from the JSON key file)
+GOOGLE_CLIENT_EMAIL=
+GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+
+# Login
+OWNER_PASSWORD=
+STAFF_PASSWORD=
+# Any long random string
+SESSION_SECRET=
+
+# SMS (Arkesel — sms.arkesel.com)
+ARKESEL_API_KEY=
+# Approved sender ID, max 11 characters
+SMS_SENDER_ID=
