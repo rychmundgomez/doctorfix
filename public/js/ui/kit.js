@@ -38,12 +38,13 @@ export function delta(change, invert = false) {
 }
 
 // kpis([{label, value, format:'money'|'num', foot: Node|string, delta}]). cls ' hier' makes the first figure larger.
+const TONES = ['mint', 'vanilla', 'blush', 'apricot'];
 export function kpiStrip(items, cls = '') {
-  return h(`div.kpis${cls}`, items.map((k) => {
+  return h(`div.kpis${cls}`, items.map((k, i) => {
     const v = h('div.k-value.num');
     if (k.format === 'money') v.append(h('small', 'GH₵'), money(k.value).replace('GH₵', '').trim());
     else v.textContent = num(k.value);
-    return h('div.kpi', h('div.k-label', k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot), k.spark && h('div.k-spark', k.spark));
+    return h(`div.kpi.t-${k.tone || TONES[i % TONES.length]}`, h('div.k-label', k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot), k.spark && h('div.k-spark', k.spark));
   }));
 }
 
