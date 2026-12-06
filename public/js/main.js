@@ -8,6 +8,7 @@ import { initials } from './core/format.js';
 import { toast, menu, modal } from './ui/overlay.js';
 import { avatar, photoDialog } from './ui/photo.js';
 import { initFx } from './ui/fx.js';
+import { showTrack } from './pages/track.js';
 import { openSearch } from './ui/search.js';
 import { secretInput } from './ui/secret.js';
 
@@ -248,6 +249,7 @@ window.addEventListener('beforeprint', () => document.body.classList.add('printi
 window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 
 (async function init() {
+  if (location.hash.startsWith('#/track')) { showTrack(root); return; }
   try { const r = await api('auth.me'); state.user = r.user; await boot(); }
   catch (e) { showLogin(e.status === 500 ? e.message : ''); }
 })();

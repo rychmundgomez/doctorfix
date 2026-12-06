@@ -296,3 +296,17 @@ test('profile photos: own photo, admin sets another, bad data and other people a
   ok(await call('auth.setAvatar', { avatar: pic, id: kofi.data.id }), 'admin sets it');
   assert.equal((await call('users.list')).data.items.find((u) => u.username === 'kofi').avatar, pic);
 });
+
+test('public tracking: order number plus phone shows status only; wrong phone is refused', async () => {
+  const list = await call('orders.list', { status: 'All', pageSize: 5 });
+  const o = list.data.items[0];
+  const full = await call('orders.get', { id: o.id });
+  const phone = full.data.customer.phone;
+  const good = await call('track.lookup', { ref: o.ref.toLowerCase(), phone }, { as: '' });
+  ok(good);
+  assert.equal(good.data.status, o.status);
+  assert.equal(good.data.balance, undefined);
+  assert.equal(good.data.customer, undefined);
+  assert.equal((await call('track.lookup', { ref: o.ref, phone: '0200000000' }, { as: '' })).status, 404);
+  assert.equal((await call('track.lookup', { ref: o.ref, phone: '' }, { as: '' })).status, 400);
+});

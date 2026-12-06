@@ -15,6 +15,7 @@ import * as dashboard from '../../lib/services/dashboard.js';
 import * as reports from '../../lib/services/reports.js';
 import * as messages from '../../lib/services/messages.js';
 import * as settings from '../../lib/services/settings.js';
+import * as track from '../../lib/services/track.js';
 import * as users from '../../lib/services/users.js';
 
 // action -> [permission needed, handler]. A handler returns either data, or { data, message }.
@@ -115,6 +116,12 @@ export async function onRequest({ request, env }) {
       const user = await login(cfg, db, data.username, data.password);
       const token = await signSession(cfg, user);
       return json({ success: true, data: { user: publicUser(user) }, message: 'Signed in' }, 200, { 'Set-Cookie': sessionCookie(request, token) });
+    }
+    if (action === 'track.lookup') {
+      throttleIp(`track:${request.headers.get('CF-Connecting-IP') || 'local'}`);
+      await db.ensureSchema();
+      const r = await track.lookup(db, data);
+      return json({ success: true, data: r.data }, 200);
     }
     if (action === 'auth.logout') return json({ success: true, data: {}, message: 'Signed out' }, 200, { 'Set-Cookie': clearCookie(request) });
 
