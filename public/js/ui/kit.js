@@ -38,13 +38,13 @@ export function delta(change, invert = false) {
 }
 
 // kpis([{label, value, format:'money'|'num', foot: Node|string, delta}]). cls ' hier' makes the first figure larger.
-const TONES = ['mint', 'vanilla', 'blush', 'apricot'];
+const TONES = ['leaf', 'sun', 'rose', 'leaf'], KICONS = ['banknote', 'clipboard-list', 'clock', 'chart-column'];
 export function kpiStrip(items, cls = '') {
   return h(`div.kpis${cls}`, items.map((k, i) => {
     const v = h('div.k-value.num');
     if (k.format === 'money') v.append(h('small', 'GH₵'), money(k.value).replace('GH₵', '').trim());
     else v.textContent = num(k.value);
-    return h(`div.kpi.t-${k.tone || TONES[i % TONES.length]}`, h('div.k-label', k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot), k.spark && h('div.k-spark', k.spark));
+    return h('div.kpi', h('span.chip.' + (k.tone || TONES[i % 4]), icon(k.icon || KICONS[i % 4], 18)), h('div.k-body', h('div.k-label', k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot), k.spark && h('div.k-spark', k.spark)));
   }));
 }
 
