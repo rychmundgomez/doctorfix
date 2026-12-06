@@ -415,7 +415,7 @@ img, svg, video, canvas { max-width: 100%; }
   .app:not(.collapsed) .label, .app:not(.collapsed) .nav-group, .app:not(.collapsed) .brand-full { display: none; }
   .app:not(.collapsed) .brand-icon { display: block; }
   .app:not(.collapsed) .nav a, .app:not(.collapsed) .rail-btn { justify-content: center; padding: 0; }
-  .topbar { padding: 0 var(--s4); } .search-trigger { flex-basis: 260px; }
+  .topbar { padding: 0 var(--s4); } .search-trigger { flex-basis: 340px; }
   #main-content, .page { padding-inline: var(--s4); }
 }
 
@@ -443,3 +443,10 @@ html.vp-fix .login-col { margin: auto; }
 .combo-none { color: var(--text-3); cursor: default; font-size: var(--fs-sm); }
 .combo-opt:hover, .combo-opt.hi { background: var(--brand-soft); }
 .combo-opt.sel { font-weight: 700; color: var(--brand-strong); }
+
+/* search bar: one line, left-aligned, never wraps */
+.search-trigger { white-space: nowrap; text-align: left; min-width: 0; }
+.search-trigger span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; white-space: nowrap; color: var(--text-3); }
+.search-trigger kbd { flex: none; white-space: nowrap; line-height: 1.4; padding: 2px 7px; }
+@media (min-width: 901px) { .search-trigger { flex: 1 1 340px; max-width: 460px; } }
+@media (hover: none) { .search-trigger kbd { display: none; } }
