@@ -405,3 +405,16 @@ rect.grow { transform-box: fill-box; transform-origin: bottom; animation: grow 7
 }
 
 .recap .bubbles { width: calc(100% - 40px); margin: var(--s3) auto 0; max-height: 220px; }
+
+/* rotation and zoom: let the layout follow the screen, never lock it */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas { max-width: 100%; }
+@media (min-width: 901px) and (max-width: 1200px) {
+  .app { grid-template-columns: 76px minmax(0, 1fr); --sidebar-w: 76px; }
+  .app:not(.collapsed) .label, .app:not(.collapsed) .nav-group, .app:not(.collapsed) .brand-full { display: none; }
+  .app:not(.collapsed) .brand-icon { display: block; }
+  .app:not(.collapsed) .nav a, .app:not(.collapsed) .rail-btn { justify-content: center; padding: 0; }
+  .topbar { padding: 0 var(--s4); } .search-trigger { flex-basis: 260px; }
+  #main-content, .page { padding-inline: var(--s4); }
+}

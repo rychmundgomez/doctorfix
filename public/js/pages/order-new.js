@@ -6,10 +6,18 @@ import { money, phoneFmt } from '../core/format.js';
 import { pageHead, field, input, textarea, moneyInput, select, setError } from '../ui/kit.js';
 import { toast } from '../ui/overlay.js';
 import { go } from '../main.js';
+import { BRANDS, COLOURS, modelsFor } from '../core/devices.js';
 
 const STEPS = ['Customer', 'Phone', 'Price'];
 const TITLES = ['Who is the customer?', 'About the phone', 'Workmanship and deposit'];
 const KEY = 'df-order-draft-v2';
+let listId = 0;
+// An input with a suggestion list. Wrapper holds the input and its datalist; free text is still allowed.
+function withList(el, items) {
+  const id = `dl${++listId}`; el.setAttribute('list', id); el.setAttribute('autocomplete', 'off');
+  const dl = h('datalist', { id }); const fill = (xs) => dl.replaceChildren(...xs.map((x) => h('option', { value: x })));
+  fill(items); return Object.assign(h('div', el, dl), { fill });
+}
 export const blankDraft = () => ({ step: 0, key: uuid(), customer: { id: '', name: '', phone: '' }, device: { category: 'Phone', brand: '', model: '', imei: '', colour: '', condition: '', accessories: '' }, repair: { reportedProblem: '', estimatedCost: '', expectedDate: '', technicianId: '' }, payment: { amount: '', method: 'Cash' } });
 
 export default async function () {
@@ -44,12 +52,17 @@ export default async function () {
         d.customer.id && h('div.notice.blue', icon('user', 18), h('div', 'Returning customer. ', h('button.btn.ghost.sm', { type: 'button', style: 'height:22px;padding:0 6px', onclick: () => { d.customer = { id: '', name: '', phone: '' }; save(); draw(); } }, 'Not them'))),
         field('Phone number', phone, { id: 'c-phone' }), sug, field('Full name', name, { id: 'c-name' }));
     },
-    () => h('div.stack-sm', h('div.form-grid',
+    () => {
+      const brandIn = withList(input({ value: d.device.brand, placeholder: 'Samsung, iPhone, Tecno…', autofocus: true }), BRANDS);
+      const modelIn = withList(input({ value: d.device.model, placeholder: 'Pick or type the model' }), modelsFor(d.device.brand));
+      brandIn.querySelector('input').addEventListener('input', (e) => modelIn.fill(modelsFor(e.target.value)));
+      return h('div.stack-sm', h('div.form-grid',
       field('Type', select(meta.deviceCategories || ['Phone'], d.device.category, { onchange: (e) => { d.device.category = e.target.value; save(); } })), field('IMEI / serial', bind(d.device, 'imei', input({ value: d.device.imei, class: 'mono' })), { hint: 'Dial *#06# on the phone' }),
-      field('Brand', bind(d.device, 'brand', input({ value: d.device.brand, placeholder: 'Samsung, iPhone, Tecno…', autofocus: true }))), field('Model', bind(d.device, 'model', input({ value: d.device.model, placeholder: 'Galaxy A14' }))),
-      field('Colour', bind(d.device, 'colour', input({ value: d.device.colour }))), field('Left with us', bind(d.device, 'accessories', input({ value: d.device.accessories, placeholder: 'Charger, case, SIM…' }))),
+      field('Brand', bind(d.device, 'brand', brandIn), { hint: 'Pick from the list or type your own' }), field('Model', bind(d.device, 'model', modelIn)),
+      field('Colour', bind(d.device, 'colour', withList(input({ value: d.device.colour, placeholder: 'Black' }), COLOURS))), field('Left with us', bind(d.device, 'accessories', input({ value: d.device.accessories, placeholder: 'Charger, case, SIM…' }))),
       field('Condition on arrival', bind(d.device, 'condition', textarea({ value: d.device.condition, rows: 2, placeholder: 'Scratches, cracks, dents…' })), { full: true }),
-      field('What is wrong?', bind(d.repair, 'reportedProblem', textarea({ value: d.repair.reportedProblem, rows: 3, placeholder: 'e.g. Cracked screen' })), { full: true }))),
+      field('What is wrong?', bind(d.repair, 'reportedProblem', textarea({ value: d.repair.reportedProblem, rows: 3, placeholder: 'e.g. Cracked screen' })), { full: true })));
+    },
     () => {
       const bal = Math.max(0, (Number(d.repair.estimatedCost) || 0) - (Number(d.payment.amount) || 0));
       return h('div.stack-sm', h('div.form-grid',
