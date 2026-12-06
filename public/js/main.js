@@ -108,20 +108,25 @@ function buildShell() {
     if (u.role !== 'technician') navEl.append(h('div.nav-group', group));
     for (const r of items) navEl.append(h('a', { href: `#/${r.path}`, title: r.title }, icon(r.icon, 19), h('span.label', u.role === 'technician' && r.path === 'orders' ? 'My jobs' : r.title)));
   }
-  const tabItems = ['dashboard', 'orders', 'customers', 'payments'].map((p) => ROUTES.find((r) => r.path === p)).filter((r) => r && permFor(r)).slice(0, 4);
+  const canAdd = can('orders.write');
+  const tabItems = (canAdd ? ['dashboard', 'orders', 'payments'] : ['dashboard', 'orders', 'customers', 'payments']).map((p) => ROUTES.find((r) => r.path === p)).filter((r) => r && permFor(r));
+  const tabLink = (r) => h('a', { href: `#/${r.path}`, 'aria-label': r.title }, icon(r.icon, 22), h('span', u.role === 'technician' && r.path === 'orders' ? 'My jobs' : r.title));
   const openDrawer = () => { shell.classList.add('drawer-open'); shell.append(h('div.scrim', { onclick: () => { shell.classList.remove('drawer-open'); $('.scrim')?.remove(); } })); };
   tabEl = h('nav.tabbar', { 'aria-label': 'Quick navigation' },
-    tabItems.map((r) => h('a', { href: `#/${r.path}` }, icon(r.icon, 22), h('span', u.role === 'technician' && r.path === 'orders' ? 'My jobs' : r.title))),
-    h('button', { type: 'button', onclick: openDrawer }, icon('menu', 22), h('span', 'More')));
+    tabItems.slice(0, 2).map(tabLink),
+    canAdd && h('a.tab-add', { href: '#/orders/new', 'aria-label': 'New order' }, icon('plus', 26)),
+    tabItems.slice(2).map(tabLink),
+    h('button', { type: 'button', 'aria-label': 'More', onclick: openDrawer }, icon('menu', 22), h('span', 'More')));
   crumbEl = h('div.crumbs');
   const app = h('div.app' + (collapsed ? '.collapsed' : ''),
     h('aside.sidebar', { 'aria-label': 'Sidebar' },
-      h('a.brand', { href: `#/${homeRoute()}`, 'aria-label': 'DoctorFix home' },
-        h('img.brand-full', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix' }),
-        h('img.brand-icon', { src: '/assets/brand/icon.png', alt: '' })),
+      h('div.brand-row',
+        h('a.brand', { href: `#/${homeRoute()}`, 'aria-label': 'DoctorFix home' },
+          h('span.brand-tile', h('img', { src: '/assets/brand/icon.png', alt: '' })),
+          h('span.brand-text', h('b', 'DoctorFix'), h('span', 'Premium Repairs'))),
+        h('button.collapse-top', { type: 'button', 'aria-label': 'Collapse or expand the sidebar', title: collapsed ? 'Show names' : 'Hide names', onclick: (e) => { app.classList.toggle('collapsed'); const c = app.classList.contains('collapsed'); e.currentTarget.title = c ? 'Show names' : 'Hide names'; try { localStorage.setItem('df-collapsed', c ? '1' : '0'); } catch {} } }, icon('panel-left', 19))),
       navEl,
       h('div.sidebar-foot',
-        h('button.rail-btn.collapse-btn', { type: 'button', title: collapsed ? 'Show names' : 'Hide names', onclick: (e) => { app.classList.toggle('collapsed'); const c = app.classList.contains('collapsed'); e.currentTarget.title = c ? 'Show names' : 'Hide names'; e.currentTarget.querySelector('.label').textContent = c ? 'Show names' : 'Hide names'; try { localStorage.setItem('df-collapsed', c ? '1' : '0'); } catch {} } }, icon('panel-left', 20), h('span.label', collapsed ? 'Show names' : 'Hide names')),
         h('button.rail-btn.rail-logout', { type: 'button', title: 'Sign out', onclick: confirmSignOut }, icon('log-out', 20), h('span.label', 'Sign out')),
         h('button.user-chip', { onclick: (e) => profileMenu(e.currentTarget) }, avatar(u), h('div.who', h('b.truncate', u.name), h('span', u.role)), h('span.chev', { style: 'margin-left:auto;color:var(--text-3)' }, icon('chevron-down', 16))))),
     h('div.main',
