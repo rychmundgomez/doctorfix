@@ -95,7 +95,23 @@ const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 const fail = (status, error, extra) => json({ success: false, error, ...(extra ? { details: extra } : {}) }, status);
 
+// GET /api?avatar=<userId> — a profile photo as a normal image, so "copy image address" gives a short link. Signed-in users only.
+async function avatarImage(request, env) {
+  const id = new URL(request.url).searchParams.get('avatar');
+  if (!id) return fail(405, 'Use POST');
+  try {
+    const cfg = readEnv(env), db = createDb(cfg);
+    if (missingEnv(cfg).length || !(await currentUser(cfg, db, request))) return new Response('Sign in first', { status: 401 });
+    const row = await db.find('USERS', id);
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(row?.avatar || '');
+    if (!m) return new Response('Not found', { status: 404 });
+    const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    return new Response(bin, { headers: { 'Content-Type': m[1], 'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } });
+  } catch { return new Response('Not found', { status: 404 }); }
+}
+
 export async function onRequest({ request, env }) {
+  if (request.method === 'GET') return avatarImage(request, env);
   if (request.method !== 'POST') return fail(405, 'Use POST');
   // CSRF defence on top of SameSite=Strict cookies: browsers always send Origin on cross-site POSTs
   const origin = request.headers.get('Origin');

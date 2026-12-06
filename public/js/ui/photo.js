@@ -5,8 +5,14 @@ import { state } from '../core/state.js';
 import { initials } from '../core/format.js';
 import { modal, toast } from './overlay.js';
 
+// Short link instead of the long inline data; the version suffix refreshes it when the photo changes.
+const src = (u) => {
+  if (!u.id || String(u.avatar).startsWith('data:image/') === false) return u.avatar;
+  let n = 0; const a = String(u.avatar); for (let i = 0; i < a.length; i += 7) n = (n * 31 + a.charCodeAt(i)) >>> 0;
+  return `/api?avatar=${encodeURIComponent(u.id)}&v=${n.toString(36)}`;
+};
 export function avatar(u, cls = '') {
-  const a = h('div.avatar' + cls, u?.avatar ? h('img', { src: u.avatar, alt: '' }) : initials(u?.name || ''));
+  const a = h('div.avatar' + cls, u?.avatar ? h('img', { src: src(u), alt: '' }) : initials(u?.name || ''));
   if (u?.avatar) a.classList.add('has-img');
   return a;
 }

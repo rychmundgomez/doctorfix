@@ -350,3 +350,12 @@ test('Google Drive photos: full picture goes to the right folder, thumbnail stay
     assert.equal(Object.values(fake.state.drive.files).some((f) => f.folder === 'Profile pictures'), true, me.username);
   } finally { delete fake.env.DRIVE_UPLOAD_URL; delete fake.env.DRIVE_UPLOAD_SECRET; }
 });
+
+test('profile photo is served as a short image link to signed-in users only', async () => {
+  const me = (await call('auth.me')).data.user;
+  ok(await call('auth.setAvatar', { avatar: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==' }));
+  const get = (c) => onRequest({ env: fake.env, request: new Request(`https://crm.test/api?avatar=${me.id}`, { headers: c ? { Cookie: c } : {} }) });
+  const r = await get(cookie);
+  assert.equal(r.status, 200); assert.equal(r.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal((await get('')).status, 401);
+});
