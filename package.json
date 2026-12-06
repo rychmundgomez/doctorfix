@@ -1,11 +1,14 @@
 {
   "name": "doctorfix",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Phone repair shop CRM — Cloudflare Pages + Pages Functions, Google Sheets as the database, Arkesel SMS",
+  "description": "DoctorFix CRM: Cloudflare Pages + Pages Functions, Google Sheets as the database, Arkesel SMS",
   "scripts": {
     "dev": "wrangler pages dev public",
+    "preview": "node tests/dev-server.mjs",
+    "test": "node --test tests/api.test.mjs",
+    "hash": "node scripts/hash-password.mjs",
     "deploy": "wrangler pages deploy public"
   },
   "devDependencies": {

@@ -1,0 +1,202 @@
+// End-to-end API tests against the fake Google Sheet. Run with:  npm test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { installFakeGoogle } from './fake-google.mjs';
+import { hashPassword } from '../lib/auth.js';
+
+const fake = installFakeGoogle();
+fake.env.ADMIN_PASSWORD_HASH = await hashPassword('OwnerPass123');
+const { onRequest } = await import('../functions/api/index.js');
+
+let cookie = '';
+async function call(action, data = {}, { as, raw } = {}) {
+  const headers = { 'Content-Type': 'application/json', Origin: 'https://crm.test', ...(as !== undefined ? { Cookie: as } : cookie ? { Cookie: cookie } : {}) };
+  const res = await onRequest({ env: fake.env, request: new Request('https://crm.test/api', { method: 'POST', headers, body: JSON.stringify({ action, data }) }) });
+  const set = res.headers.get('Set-Cookie');
+  if (set && as === undefined) cookie = set.split(';')[0];
+  const body = await res.json();
+  return raw ? { res, body, set } : Object.assign(body, { status: res.status });
+}
+const ok = (r, msg) => assert.equal(r.success, true, `${msg || ''} ${r.error || ''}`);
+
+test('login, bad password, and the session cookie', async () => {
+  const bad = await call('auth.login', { username: 'owner', password: 'nope' });
+  assert.equal(bad.status, 401);
+  assert.equal((await call('orders.list')).status, 401);
+  const r = await call('auth.login', { username: 'owner', password: 'OwnerPass123' }, { raw: true });
+  assert.equal(r.body.success, true);
+  assert.match(r.set, /HttpOnly/);
+  assert.match(r.set, /SameSite=Strict/);
+  cookie = r.set.split(';')[0];
+  ok(await call('auth.me'));
+});
+
+test('rejects cross-site requests', async () => {
+  const res = await onRequest({ env: fake.env, request: new Request('https://crm.test/api', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.test', Cookie: cookie }, body: '{"action":"auth.me"}' }) });
+  assert.equal(res.status, 403);
+});
+
+let order; let customer;
+test('create an order: new customer, deposit, SMS, unique reference, idempotent retry', async () => {
+  const payload = { idempotencyKey: 'key-1', customer: { name: 'Kwame Mensah', phone: '0244123456' }, device: { category: 'Phone', brand: 'Apple', model: 'iPhone 12', imei: '3566' }, repair: { reportedProblem: 'Cracked screen', repairService: 'Screen Replacement', estimatedCost: 500, expectedDate: '2999-01-01' }, payment: { amount: 200, method: 'Mobile Money' } };
+  const r = await call('orders.create', payload);
+  ok(r);
+  assert.match(r.data.ref, /^DFX-\d{4}-0001$/);
+  assert.equal(r.data.sms, 'sent');
+  assert.equal(fake.state.sms[0].recipients[0], '233244123456');
+  assert.match(fake.state.sms[0].message, /Hello Kwame, your Apple iPhone 12 has been received/);
+  const again = await call('orders.create', payload);
+  assert.equal(again.data.duplicate, true);
+  assert.equal(fake.state.sheets.ORDERS.rows.length, 2); // header + one order
+  const g = await call('orders.get', { id: r.data.id });
+  order = g.data.order; customer = g.data.customer;
+  assert.equal(order.balance, 300);
+  assert.equal(order.paymentStatus, 'Partially Paid');
+  assert.equal(g.data.history.length, 1);
+});
+
+test('returning customer is matched by phone, not duplicated', async () => {
+  const r = await call('orders.create', { customer: { name: 'Kwame M.', phone: '+233244123456' }, device: { brand: 'Samsung', model: 'A14' }, repair: { reportedProblem: 'No charge', estimatedCost: 120 } });
+  ok(r);
+  assert.equal(fake.state.sheets.CUSTOMERS.rows.length, 2);
+  assert.match(r.data.ref, /0002$/);
+  const dup = await call('customers.create', { name: 'X', phone: '0244123456' });
+  assert.equal(dup.status, 409);
+  const s = await call('customers.search', { q: '0244123' });
+  assert.equal(s.data.items[0].orderCount, 2);
+});
+
+test('payments: partial, overpayment blocked, ledger never edited, balance maths', async () => {
+  const over = await call('payments.create', { orderId: order.id, amount: 400 });
+  assert.equal(over.status, 400);
+  ok(await call('payments.create', { orderId: order.id, amount: 150.5, method: 'Cash' }));
+  ok(await call('payments.create', { orderId: order.id, amount: 149.5, method: 'Cash' }));
+  const g = await call('orders.get', { id: order.id });
+  assert.equal(g.data.order.balance, 0);
+  assert.equal(g.data.order.paymentStatus, 'Fully Paid');
+  assert.equal(g.data.payments.length, 3);
+  assert.equal(fake.state.sheets.PAYMENTS.rows.length, 4);
+});
+
+test('workflow: collection is blocked while a balance is owed, history is recorded, SMS sent once', async () => {
+  const o2 = (await call('orders.list', { q: 'Samsung' })).data.items[0];
+  const blocked = await call('orders.updateStatus', { id: o2.id, status: 'Collected' });
+  assert.equal(blocked.status, 409);
+  ok(await call('orders.updateStatus', { id: order.id, status: 'In Progress' }));
+  const before = fake.state.sms.length;
+  ok(await call('orders.updateStatus', { id: order.id, status: 'Ready for Collection' }));
+  assert.equal(fake.state.sms.length, before + 1);
+  assert.match(fake.state.sms.at(-1).message, /ready for collection/);
+  ok(await call('orders.updateStatus', { id: order.id, status: 'Quality Check' }));
+  ok(await call('orders.updateStatus', { id: order.id, status: 'Ready for Collection' }));
+  assert.equal(fake.state.sms.length, before + 1, 'no duplicate SMS when the same status is reached again');
+  ok(await call('orders.updateStatus', { id: order.id, status: 'Collected' }));
+  const g = await call('orders.get', { id: order.id });
+  assert.ok(g.data.order.warrantyExpiry);
+  assert.deepEqual(g.data.history.map((h) => h.toStatus), ['Received', 'In Progress', 'Ready for Collection', 'Quality Check', 'Ready for Collection', 'Collected']);
+});
+
+test('SMS failure does not undo the business action; failed message can be retried', async () => {
+  fake.state.smsFail = true;
+  const r = await call('orders.create', { customer: { name: 'Ama', phone: '0551112222' }, device: { brand: 'Tecno', model: 'Spark 10' }, repair: { reportedProblem: 'Battery', estimatedCost: 80 } });
+  ok(r);
+  assert.equal(r.data.sms, 'failed');
+  fake.state.smsFail = false;
+  const h = await call('sms.history', { status: 'failed' });
+  assert.equal(h.data.counts.failed, 1);
+  const retry = await call('sms.retry', { id: h.data.items[0].id });
+  assert.equal(retry.data.status, 'sent');
+});
+
+test('inventory: purchase adds stock + expense, use deducts and links to order, negative stock blocked', async () => {
+  const part = await call('inventory.create', { name: 'iPhone 12 Screen', compatible: 'iPhone 12', category: 'Screens', qty: 2, minQty: 2, unitCost: 250, price: 450, supplier: 'Accra Parts' });
+  ok(part);
+  const o3 = (await call('orders.list', { q: 'Tecno' })).data.items[0];
+  ok(await call('inventory.use', { orderId: o3.id, itemId: part.data.id, qty: 1 }));
+  assert.equal((await call('inventory.use', { orderId: o3.id, itemId: part.data.id, qty: 5 })).status, 409);
+  ok(await call('inventory.adjust', { itemId: part.data.id, type: 'purchase', qty: 4, unitCost: 280 }));
+  const list = await call('inventory.list', {});
+  const item = list.data.items[0];
+  assert.equal(item.qty, 5);
+  assert.equal(item.unitCost, 274); // weighted average of 1@250 (left after use) and 4@280
+  const exp = await call('expenses.list', {});
+  assert.equal(exp.data.total, 1120);
+  const mv = await call('inventory.movements', { itemId: part.data.id });
+  assert.equal(mv.data.total, 3);
+});
+
+test('expenses, dashboard and reports reflect real records', async () => {
+  ok(await call('expenses.create', { category: 'Rent', description: 'Shop rent', amount: 300 }));
+  const d = await call('dashboard.overview', { range: 'year' });
+  ok(d);
+  assert.equal(d.data.kpis.totalOrders, 3);
+  assert.equal(d.data.kpis.collected, 500);
+  assert.equal(d.data.kpis.expenses, 1420);
+  assert.equal(d.data.kpis.netProfit, -920);
+  assert.equal(d.data.kpis.completed, 1);
+  assert.equal(d.data.kpis.avgRepairValue, 500);
+  assert.equal(d.data.kpis.outstanding, 200); // 120 (Samsung) + 80 (Tecno)
+  assert.equal(d.data.lowStock.length, 0);
+  const a = await call('dashboard.analytics', { range: 'month' });
+  ok(a);
+  assert.equal(a.data.paymentBreakdown.reduce((s, x) => s + x.total, 0), 500);
+  const f = await call('reports.financial', { range: 'year' });
+  assert.equal(f.data.totals.profit, -920);
+  assert.equal(f.data.totals.invoiced, 700);
+  const s = await call('reports.sales', { range: 'year' });
+  assert.equal(s.data.byBrand[0].key, 'Apple');
+});
+
+test('cancel keeps the record and flags money to refund; refund restores the ledger', async () => {
+  const o = (await call('orders.list', { q: 'Samsung' })).data.items[0];
+  ok(await call('payments.create', { orderId: o.id, amount: 50 }));
+  const c = await call('orders.cancel', { id: o.id, reason: 'Customer changed mind' });
+  assert.equal(c.data.refundDue, 50);
+  ok(await call('payments.create', { orderId: o.id, amount: 50, type: 'refund' }));
+  const g = await call('orders.get', { id: o.id });
+  assert.equal(g.data.order.status, 'Cancelled');
+  assert.equal(g.data.order.paymentStatus, 'Refunded');
+  assert.equal((await call('orders.update', { id: o.id, brand: 'x', model: 'y', reportedProblem: 'z' })).status, 409);
+});
+
+test('roles: technician sees only assigned jobs, no money, cannot create or see customers', async () => {
+  const tech = await call('technicians.create', { name: 'Yaw Boateng', specialisation: 'Screens' });
+  ok(tech);
+  const o = (await call('orders.list', { q: 'Tecno' })).data.items[0];
+  const full = (await call('orders.get', { id: o.id })).data.order;
+  ok(await call('orders.update', { ...full, technicianId: tech.data.id, expectedDate: '', version: full.version }));
+  ok(await call('users.create', { username: 'yaw', name: 'Yaw Boateng', role: 'technician', technicianId: tech.data.id, password: 'TechPass123' }));
+  const login = await call('auth.login', { username: 'yaw', password: 'TechPass123' }, { raw: true, as: '' });
+  assert.equal(login.body.success, true);
+  const tc = login.set.split(';')[0];
+  const list = await call('orders.list', {}, { as: tc });
+  ok(list);
+  assert.equal(list.data.items.length, 1);
+  assert.equal(list.data.items[0].estimatedCost, undefined);
+  assert.equal(list.data.items[0].customer.phone, undefined);
+  assert.equal((await call('customers.list', {}, { as: tc })).status, 403);
+  assert.equal((await call('payments.list', {}, { as: tc })).status, 403);
+  assert.equal((await call('orders.create', {}, { as: tc })).status, 403);
+  assert.equal((await call('dashboard.overview', {}, { as: tc })).status, 403);
+  assert.equal((await call('orders.updateStatus', { id: o.id, status: 'Collected' }, { as: tc })).status, 403);
+  ok(await call('orders.updateStatus', { id: o.id, status: 'In Progress' }, { as: tc }));
+  ok(await call('orders.addNote', { id: o.id, text: 'Replaced the battery' }, { as: tc }));
+  const other = (await call('orders.list', { status: 'All' })).data.items.find((x) => x.id !== o.id);
+  assert.equal((await call('orders.get', { id: other.id }, { as: tc })).status, 403);
+});
+
+test('account lockout after repeated failures; validation rejects bad input', async () => {
+  for (let i = 0; i < 5; i++) await call('auth.login', { username: 'yaw', password: 'wrong' }, { as: '' });
+  const locked = await call('auth.login', { username: 'yaw', password: 'TechPass123' }, { as: '' });
+  assert.equal(locked.status, 429);
+  assert.equal((await call('orders.create', { customer: { name: 'A', phone: '123' }, device: { brand: 'a', model: 'b' }, repair: { reportedProblem: 'x' } })).status, 400);
+  assert.equal((await call('expenses.create', { category: 'Nonsense', description: 'x', amount: 5 })).status, 400);
+  assert.equal((await call('expenses.create', { category: 'Rent', description: '=HYPERLINK("x")', amount: 5 })).success, true);
+  assert.ok(fake.state.sheets.EXPENSES.rows.some((r) => r[2] === "'=HYPERLINK(\"x\")"), 'formula injection neutralised');
+  assert.equal((await call('nope.nothing')).status, 404);
+});
+
+test('audit log captured the important actions', async () => {
+  const log = fake.state.sheets.ACTIVITY_LOGS.rows.map((r) => r[4]);
+  for (const a of ['order.create', 'order.status', 'payment.payment', 'payment.refund', 'order.cancel', 'inventory.use', 'expense.create', 'user.create']) assert.ok(log.includes(a), `missing ${a}`);
+});
