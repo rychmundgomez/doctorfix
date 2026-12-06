@@ -381,3 +381,10 @@ test('admin can rename accounts (own and others); duplicates and bad names are r
   const names = (await call('users.list')).data.items.map((u) => u.username);
   assert.equal(names.includes('owner'), false); assert.equal(names.includes('boss'), true);
 });
+
+test('busy times heat map returns a weekday-by-hour grid', async () => {
+  const r = await call('dashboard.busy', {});
+  ok(r, 'busy');
+  assert.equal(r.data.grid.length, 7); assert.equal(r.data.grid[0].length, 24);
+  assert.equal(r.data.grid.flat().reduce((s, n) => s + n, 0), r.data.total);
+});

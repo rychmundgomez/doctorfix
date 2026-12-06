@@ -23,6 +23,7 @@ import * as users from '../../lib/services/users.js';
 const ACTIONS = {
   'dashboard.overview': ['dashboard.view', dashboard.overview],
   'dashboard.analytics': ['dashboard.view', dashboard.analytics],
+  'dashboard.busy': ['dashboard.view', dashboard.busy],
 
   'dashboard.alerts': ['orders.view', extras.alerts],
   'dashboard.closing': ['dashboard.view', extras.closing],
