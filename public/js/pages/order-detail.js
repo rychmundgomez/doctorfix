@@ -74,7 +74,7 @@ export default async function ({ params, query: q }) {
         h('div.card-body', h('div.row', { style: 'gap:12px;margin-bottom:12px' }, h('div.avatar.lg', initials(c.name)), h('div', { style: 'min-width:0' }, h('div', { style: 'font-weight:600' }, c.name), h('div.muted', phoneFmt(c.phone)))),
           h('div.row.wrap', h('a.btn.sm', { href: `tel:${c.phone}` }, icon('phone', 14), 'Call'), can('sms.send') && h('button.btn.sm', { onclick: sendSms }, icon('message-square', 14), 'SMS'), c.email && h('a.btn.sm', { href: `mailto:${c.email}` }, icon('mail', 14), 'Email')))));
       const total = o.total || 0;
-      right.push(h('div.card', h('div.card-head', h('h2', 'Payment'), can('payments.write') && o.status !== 'Cancelled' && h('button.btn.sm.dark', { onclick: recordPayment }, icon('plus', 14), 'Record payment')),
+      right.push(h('div.card', h('div.card-head', h('h2', 'Payment'), can('payments.write') && o.status !== 'Cancelled' && h('button.btn.sm.dark', { onclick: () => recordPayment(false) }, icon('plus', 14), 'Record payment')),
         h('div.card-body', h('div.stack-sm', { style: 'gap:8px' },
           row('Price', o.estimatedCost ? money(o.estimatedCost) : '—', o.finalCost > 0), row('Final cost', o.finalCost ? money(o.finalCost) : '—'), row('Paid', money(o.net)), h('div.divider', { style: 'margin:4px 0' }),
           h('div.row.between', h('b', 'Balance'), h('b.num', { style: `font-size:20px;color:${o.balance > 0 ? 'var(--text)' : 'var(--green)'}` }, o.balance > 0 ? money(o.balance) : total ? 'Settled' : '—')))),
@@ -103,6 +103,7 @@ export default async function ({ params, query: q }) {
   }
 
   function recordPayment(refund = false) {
+    refund = refund === true;
     const amount = moneyInput({ value: refund ? '' : d.order.balance || '', name: 'amount', autofocus: true });
     const method = select(state.meta.paymentMethods || ['Cash'], 'Cash', { name: 'method' });
     const ref = input({ name: 'reference', placeholder: 'Mobile Money transaction ID' });
