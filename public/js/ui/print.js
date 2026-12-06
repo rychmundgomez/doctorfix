@@ -8,7 +8,7 @@ export function printOrder(d, kind = 'receipt') {
   const o = d.order, c = d.customer || o.customer, S = state.settings;
   const paid = (d.payments || []).filter((p) => p.type !== 'refund').reduce((s, p) => s + p.amount, 0);
   const total = o.total ?? 0;
-  const rows = [['Order no.', o.ref], ['Date received', dateTime(o.receivedAt)], ['Customer', c?.name], ['Phone', phoneFmt(c?.phone)], ['Device', o.device], ['IMEI / serial', o.imei || '—'], ['Colour', o.colour || '—'], ['Accessories left', o.accessories || '—'], ['Condition on arrival', o.condition || '—'], ['Reported problem', o.reportedProblem], ['Service', o.repairService || '—'], ['Expected', o.expectedDate ? dateOnly(o.expectedDate) : '—']];
+  const rows = [['Order no.', o.ref], ['Date', dateTime(o.receivedAt)], ['Customer', c?.name], ['Phone', phoneFmt(c?.phone)], ['Device', o.device], ['Problem', o.reportedProblem], ['Ready by', o.expectedDate ? dateOnly(o.expectedDate) : '']].filter((r) => r[1]);
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(o.ref)}</title><style>
   @page{size:A5;margin:12mm}*{box-sizing:border-box}body{font:12px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:#111;margin:0}
   .top{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:12px}

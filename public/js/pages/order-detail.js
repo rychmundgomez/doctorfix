@@ -8,9 +8,9 @@ import { modal, toast, menu, confirmDialog } from '../ui/overlay.js';
 import { printOrder } from '../ui/print.js';
 import { query, go } from '../main.js';
 
-const FLOW = ['Received', 'Awaiting Diagnosis', 'Awaiting Customer Approval', 'Approved', 'In Progress', 'Quality Check', 'Ready for Collection', 'Collected'];
-const NEXT = { Received: 'Awaiting Diagnosis', 'Awaiting Diagnosis': 'Awaiting Customer Approval', 'Awaiting Customer Approval': 'Approved', Approved: 'In Progress', 'Awaiting Parts': 'In Progress', 'In Progress': 'Quality Check', 'Quality Check': 'Ready for Collection', 'Ready for Collection': 'Collected' };
-const NEXT_LABEL = { 'Awaiting Diagnosis': 'Start diagnosis', 'Awaiting Customer Approval': 'Send for approval', Approved: 'Mark approved', 'In Progress': 'Start repair', 'Quality Check': 'Send to quality check', 'Ready for Collection': 'Mark ready', Collected: 'Hand over device' };
+const FLOW = ['Received', 'In Progress', 'Ready for Collection', 'Collected'];
+const NEXT = { Received: 'In Progress', 'In Progress': 'Ready for Collection', 'Ready for Collection': 'Collected' };
+const NEXT_LABEL = { 'In Progress': 'Start repair', 'Ready for Collection': 'Mark ready', Collected: 'Hand over phone' };
 
 export default async function ({ params, query: q }) {
   const root = h('div.stack');
@@ -36,7 +36,7 @@ export default async function ({ params, query: q }) {
     const next = NEXT[o.status];
     const nextBtn = !closed && next && can('orders.status') ? h('button.btn.primary', { onclick: () => changeStatus(next) }, NEXT_LABEL[next] || next, icon('arrow-right', 16)) : null;
     const more = h('button.btn.icon-only', { 'aria-label': 'More actions', onclick: (e) => menu(e.currentTarget, [
-      ...(!closed && can('orders.status') ? [{ head: 'Set status' }, ...FLOW.filter((s) => s !== o.status && (!tech || ['Awaiting Customer Approval', 'In Progress', 'Quality Check', 'Ready for Collection'].includes(s))).concat(tech ? [] : (o.status !== 'Awaiting Parts' ? ['Awaiting Parts'] : [])).map((s) => ({ label: s, onClick: () => changeStatus(s) })), 'hr'] : []),
+      ...(!closed && can('orders.status') ? [{ head: 'Set status' }, ...FLOW.filter((s) => s !== o.status && (!tech || ['In Progress', 'Ready for Collection'].includes(s))).map((s) => ({ label: s, onClick: () => changeStatus(s) })), 'hr'] : []),
       ...(o.status === 'Collected' && state.user.role === 'admin' ? [{ label: 'Reopen order…', icon: 'rotate-ccw', onClick: () => changeStatus('In Progress') }] : []),
       ...(!tech ? [{ label: 'Print receipt', icon: 'printer', onClick: () => printOrder(d, 'receipt') }] : []), { label: 'Print job sheet', icon: 'file-text', onClick: () => printOrder(d, 'job') },
       ...(can('sms.send') ? [{ label: 'Send SMS to customer', icon: 'send', onClick: sendSms }] : []),
@@ -49,12 +49,12 @@ export default async function ({ params, query: q }) {
 
     const progress = o.status === 'Cancelled' ? h('div.notice', icon('ban', 18), 'This order was cancelled.') : h('div.card', { style: 'padding:16px 20px' },
       h('div.progress', FLOW.map((s, i) => h('i' + (i < idx ? '.on' : i === idx ? '.cur' : ''), { title: s }))),
-      h('div.row.between', { style: 'margin-top:10px;font-size:12px;color:var(--text-3)' }, h('span', FLOW[0]), h('b', { style: 'color:var(--text)' }, o.status === 'Awaiting Parts' ? 'Awaiting Parts' : FLOW[Math.max(0, idx)]), h('span', FLOW.at(-1))));
+      h('div.row.between', { style: 'margin-top:10px;font-size:12px;color:var(--text-3)' }, h('span', FLOW[0]), h('b', { style: 'color:var(--text)' }, FLOW[Math.max(0, idx)]), h('span', FLOW.at(-1))));
 
     const dl = (rows) => h('dl.dl', rows.filter(Boolean).flatMap(([k, v]) => [h('dt', k), h('dd', v || '—')]));
 
     const repair = h('div.card', h('div.card-head', h('h2', 'Repair'), (can('orders.write') || (tech && !closed)) && h('button.btn.sm', { onclick: editOrder }, icon('pencil', 14), tech ? 'Add diagnosis' : 'Edit')),
-      h('div.card-body', dl([['Problem', o.reportedProblem], ['Diagnosis', o.diagnosis], ['Service', o.repairService], ['Technician', (d.technician || o.technician)?.name || 'Unassigned'], ['IMEI / serial', o.imei && h('span.mono', o.imei)], ['Colour', o.colour], ['Condition', o.condition], ['Accessories', o.accessories], ['Notes', o.notes], o.warrantyExpiry && ['Warranty until', dateOnly(o.warrantyExpiry)], !o.warrantyExpiry && o.warrantyDays > 0 && ['Warranty', `${o.warrantyDays} days after collection`]])));
+      h('div.card-body', dl([['Problem', o.reportedProblem], ['Diagnosis', o.diagnosis], ['Technician', (d.technician || o.technician)?.name || 'Not assigned'], o.imei && ['IMEI', h('span.mono', o.imei)], o.notes && ['Notes', o.notes], o.warrantyExpiry && ['Warranty until', dateOnly(o.warrantyExpiry)]])));
 
     const parts = h('div.card', h('div.card-head', h('h2', 'Parts used'), !closed && can('inventory.use') && h('button.btn.sm', { onclick: addPart }, icon('plus', 14), 'Add part')),
       d.items.length ? h('div.list', d.items.map((i) => h('div.list-item', h('div.grow', h('div.t', i.description), h('div.s', `${i.qty} × ${i.recordedBy ? `added by ${i.recordedBy}` : ''}`)), !tech && h('span.num', money(i.unitPrice * i.qty))))) : empty('package', 'No parts recorded', 'Parts taken from stock for this job appear here.'));
@@ -76,7 +76,7 @@ export default async function ({ params, query: q }) {
       const total = o.total || 0;
       right.push(h('div.card', h('div.card-head', h('h2', 'Payment'), can('payments.write') && o.status !== 'Cancelled' && h('button.btn.sm.dark', { onclick: recordPayment }, icon('plus', 14), 'Record payment')),
         h('div.card-body', h('div.stack-sm', { style: 'gap:8px' },
-          row('Estimated', o.estimatedCost ? money(o.estimatedCost) : '—', o.finalCost > 0), row('Final cost', o.finalCost ? money(o.finalCost) : '—'), row('Paid', money(o.net)), h('div.divider', { style: 'margin:4px 0' }),
+          row('Price', o.estimatedCost ? money(o.estimatedCost) : '—', o.finalCost > 0), row('Final cost', o.finalCost ? money(o.finalCost) : '—'), row('Paid', money(o.net)), h('div.divider', { style: 'margin:4px 0' }),
           h('div.row.between', h('b', 'Balance'), h('b.num', { style: `font-size:20px;color:${o.balance > 0 ? 'var(--text)' : 'var(--green)'}` }, o.balance > 0 ? money(o.balance) : total ? 'Settled' : '—')))),
         d.payments.length ? h('div.list', { style: 'border-top:1px solid var(--border)' }, d.payments.slice().reverse().map((p) => h('div.list-item', h('div.grow', h('div.t', p.type === 'refund' ? 'Refund' : p.method), h('div.s', `${dateTime(p.createdAt)} · ${p.recordedBy}`)), h('span.num', { style: `font-weight:500;color:${p.type === 'refund' ? 'var(--danger)' : 'var(--text)'}` }, `${p.type === 'refund' ? '−' : ''}${money(p.amount)}`)))) : null,
         can('payments.write') && o.net > 0 && o.status !== 'Cancelled' ? h('div.card-foot', h('span', 'Need to return money?'), h('button.btn.ghost.sm', { onclick: () => recordPayment(true) }, 'Record refund')) : null));
@@ -92,7 +92,7 @@ export default async function ({ params, query: q }) {
     const note = textarea({ placeholder: 'Optional note for the history', rows: 2 });
     const needs = to === 'Collected' && d.order.balance > 0;
     modal({ title: `Move to “${to}”`, sub: `${d.order.ref} · ${d.order.device}`,
-      body: h('div.stack-sm', needs && h('div.notice', icon('triangle-alert', 18), `GH₵${d.order.balance.toFixed(2)} is still owed on this order.`), to === 'Ready for Collection' && h('div.notice.blue', icon('message-square', 18), 'The customer will be sent an SMS that the device is ready.'), field('Note', note)),
+      body: h('div.stack-sm', needs && h('div.notice', icon('triangle-alert', 18), `GH₵${d.order.balance.toFixed(2)} is still owed on this order.`), to === 'Ready for Collection' && h('div.notice.blue', icon('message-square', 18), 'The customer gets one SMS that the phone is ready.'), field('Note', note)),
       footer: (close) => [h('button.btn', { onclick: close }, 'Cancel'), needs && state.user.role !== 'technician' && h('button.btn', { onclick: async (e) => { e.currentTarget.disabled = true; await submit(true); } }, 'Collect anyway'), h('button.btn.dark', { onclick: async (e) => { e.currentTarget.disabled = true; await submit(false); } }, needs ? 'Record payment first' : 'Confirm')].filter(Boolean),
     });
     async function submit(ov) {
@@ -127,16 +127,14 @@ export default async function ({ params, query: q }) {
     let fields;
     if (tech) fields = [field('Diagnosis', diag, { full: true })];
     else fields = [
-      field('Brand', f('brand', o.brand)), field('Model', f('model', o.model)), field('IMEI / serial', f('imei', o.imei)), field('Colour', f('colour', o.colour)),
-      field('Reported problem', textarea({ name: 'reportedProblem', value: o.reportedProblem, rows: 2 }), { full: true }), field('Diagnosis', diag, { full: true }),
-      field('Repair service', select([['', 'Not set'], ...(state.meta.repairServices || [])], o.repairService, { name: 'repairService' })), field('Technician', select([['', 'Unassigned']], o.technicianId || '', { name: 'technicianId' })),
-      field('Estimated cost', moneyInput({ name: 'estimatedCost', value: o.estimatedCost || '' })), field('Final cost', moneyInput({ name: 'finalCost', value: o.finalCost || '' }), { hint: 'Overrides the estimate once set' }),
-      field('Expected ready by', f('expectedDate', o.expectedDate, { type: 'date' })), field('Warranty (days)', f('warrantyDays', o.warrantyDays, { type: 'number', min: 0 })),
-      field('Condition', textarea({ name: 'condition', value: o.condition || '', rows: 2 }), { full: true }), field('Accessories', f('accessories', o.accessories), { full: true }), field('Internal notes', textarea({ name: 'notes', value: o.notes || '', rows: 2 }), { full: true }),
+      field('Brand', f('brand', o.brand)), field('Model', f('model', o.model)),
+      field('What is wrong?', textarea({ name: 'reportedProblem', value: o.reportedProblem, rows: 2 }), { full: true }), field('Diagnosis', diag, { full: true }),
+      field('Price', moneyInput({ name: 'estimatedCost', value: o.estimatedCost || '' })), field('Final price', moneyInput({ name: 'finalCost', value: o.finalCost || '' }), { hint: 'Only if different' }),
+      field('Technician', select([['', 'Not assigned']], o.technicianId || '', { name: 'technicianId' })), field('Ready by', f('expectedDate', o.expectedDate, { type: 'date' })),
     ];
     const form = h('form', { onsubmit: (e) => e.preventDefault() }, h('div.form-grid', fields), err);
     if (!tech) api('technicians.list', {}).then((r) => { const s = form.querySelector('[name=technicianId]'); r.items.filter((t) => t.status === 'Active' || t.id === o.technicianId).forEach((t) => s.append(h('option', { value: t.id, selected: t.id === o.technicianId }, t.name))); }).catch(() => {});
-    modal({ title: tech ? 'Diagnosis' : 'Edit order', sub: o.ref, wide: !tech, body: form,
+    modal({ title: tech ? 'Diagnosis' : 'Edit order', sub: o.ref, body: form,
       footer: (close) => [h('button.btn', { onclick: close }, 'Cancel'), h('button.btn.dark', { onclick: async (e) => {
         const btn = e.currentTarget; btn.disabled = true; err.textContent = '';
         const data = formData(form);
