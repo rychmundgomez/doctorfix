@@ -8,9 +8,9 @@ import { toast } from '../ui/overlay.js';
 import { go } from '../main.js';
 
 const STEPS = ['Customer', 'Phone', 'Price'];
-const TITLES = ['Who is the customer?', 'What phone and what is wrong?', 'Price and deposit'];
+const TITLES = ['Who is the customer?', 'About the phone', 'Workmanship and deposit'];
 const KEY = 'df-order-draft-v2';
-export const blankDraft = () => ({ step: 0, key: uuid(), customer: { id: '', name: '', phone: '' }, device: { brand: '', model: '' }, repair: { reportedProblem: '', estimatedCost: '', expectedDate: '', technicianId: '' }, payment: { amount: '', method: 'Cash' } });
+export const blankDraft = () => ({ step: 0, key: uuid(), customer: { id: '', name: '', phone: '' }, device: { category: 'Phone', brand: '', model: '', imei: '', colour: '', condition: '', accessories: '' }, repair: { reportedProblem: '', estimatedCost: '', expectedDate: '', technicianId: '' }, payment: { amount: '', method: 'Cash' } });
 
 export default async function () {
   const meta = state.meta;
@@ -45,17 +45,20 @@ export default async function () {
         field('Phone number', phone, { id: 'c-phone' }), sug, field('Full name', name, { id: 'c-name' }));
     },
     () => h('div.stack-sm', h('div.form-grid',
+      field('Type', select(meta.deviceCategories || ['Phone'], d.device.category, { onchange: (e) => { d.device.category = e.target.value; save(); } })), field('IMEI / serial', bind(d.device, 'imei', input({ value: d.device.imei, class: 'mono' })), { hint: 'Dial *#06# on the phone' }),
       field('Brand', bind(d.device, 'brand', input({ value: d.device.brand, placeholder: 'Samsung, iPhone, Tecno…', autofocus: true }))), field('Model', bind(d.device, 'model', input({ value: d.device.model, placeholder: 'Galaxy A14' }))),
+      field('Colour', bind(d.device, 'colour', input({ value: d.device.colour }))), field('Left with us', bind(d.device, 'accessories', input({ value: d.device.accessories, placeholder: 'Charger, case, SIM…' }))),
+      field('Condition on arrival', bind(d.device, 'condition', textarea({ value: d.device.condition, rows: 2, placeholder: 'Scratches, cracks, dents…' })), { full: true }),
       field('What is wrong?', bind(d.repair, 'reportedProblem', textarea({ value: d.repair.reportedProblem, rows: 3, placeholder: 'e.g. Cracked screen' })), { full: true }))),
     () => {
       const bal = Math.max(0, (Number(d.repair.estimatedCost) || 0) - (Number(d.payment.amount) || 0));
       return h('div.stack-sm', h('div.form-grid',
-        field('Price', bind(d.repair, 'estimatedCost', moneyInput({ value: d.repair.estimatedCost, autofocus: true })), { hint: 'Leave empty if not agreed yet' }),
+        field('Workmanship', bind(d.repair, 'estimatedCost', moneyInput({ value: d.repair.estimatedCost, autofocus: true })), { hint: 'Repair charge. Parts and extras are added later and raise the total.' }),
         field('Deposit paid now', bind(d.payment, 'amount', moneyInput({ value: d.payment.amount }))),
         field('Paid by', select(meta.paymentMethods || ['Cash'], d.payment.method, { onchange: (e) => { d.payment.method = e.target.value; save(); } })),
         field('Ready by', bind(d.repair, 'expectedDate', input({ type: 'date', value: d.repair.expectedDate }))),
         techs.length ? field('Technician', select([['', 'Not assigned'], ...techs.map((t) => [t.id, t.name])], d.repair.technicianId, { onchange: (e) => { d.repair.technicianId = e.target.value; save(); } }), { full: true }) : null),
-        h('div.card', { style: 'background:var(--surface-2);box-shadow:none' }, h('div.card-body', { style: 'padding:14px 16px' }, h('div.row.between', h('span.sub', `${d.device.brand} ${d.device.model} · ${d.customer.name}`), h('b.num', Number(d.repair.estimatedCost) ? `Balance ${money(bal)}` : 'Price to be agreed')))));
+        h('div.card', { style: 'background:var(--surface-2);box-shadow:none' }, h('div.card-body', { style: 'padding:14px 16px' }, h('div.row.between', h('span.sub', `${d.device.brand} ${d.device.model} · ${d.customer.name}`), h('b.num', Number(d.repair.estimatedCost) ? `Balance ${money(bal)}` : 'Workmanship to be agreed')))));
     },
   ];
 
@@ -77,7 +80,7 @@ export default async function () {
     if (busy) return; busy = true; btn.disabled = true; btn.replaceChildren(icon('loader-circle', 16, 'spin'), 'Saving…');
     try {
       const est = Number(d.repair.estimatedCost) || 0, dep = Number(d.payment.amount) || 0;
-      const r = await api('orders.create', { idempotencyKey: d.key, customer: d.customer.id ? { id: d.customer.id } : { name: d.customer.name, phone: d.customer.phone }, device: { category: 'Phone', brand: d.device.brand, model: d.device.model }, repair: { reportedProblem: d.repair.reportedProblem, estimatedCost: est, expectedDate: d.repair.expectedDate, technicianId: d.repair.technicianId }, payment: dep > 0 ? { amount: dep, method: d.payment.method } : undefined });
+      const r = await api('orders.create', { idempotencyKey: d.key, customer: d.customer.id ? { id: d.customer.id } : { name: d.customer.name, phone: d.customer.phone }, device: { ...d.device }, repair: { reportedProblem: d.repair.reportedProblem, estimatedCost: est, expectedDate: d.repair.expectedDate, technicianId: d.repair.technicianId }, payment: dep > 0 ? { amount: dep, method: d.payment.method } : undefined });
       try { sessionStorage.removeItem(KEY); } catch {}
       toast(r.__message || 'Order created');
       go(`orders/${r.id}?new=1`);
@@ -93,5 +96,5 @@ export default async function () {
     content.querySelectorAll('input:not([type=date])').forEach((el) => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); next.click(); } }));
   }
   draw();
-  return h('div.stack', pageHead('New order', 'Name, phone, price. About a minute.'), card);
+  return h('div.stack', pageHead('New order', 'Customer, phone details, workmanship. About a minute.'), card);
 }
