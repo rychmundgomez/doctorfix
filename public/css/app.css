@@ -484,6 +484,7 @@ html.vp-fix .login-col { margin: auto; }
 .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .photo-thumb .tag { position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(10, 48, 34, .78); color: #fff; }
 .photo-thumb .tag.after { background: var(--brand); }
+.photo-thumb .tag.other { background: #5b6472; }
 .photo-full { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--surface-3); }
 
 /* orders: quick action + filters */

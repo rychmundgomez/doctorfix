@@ -33,6 +33,13 @@ export function installFakeGoogle() {
       state.sms.push(body);
       return J({ status: 'success', data: [{ recipient: body.recipients[0], id: `m${state.sms.length}` }] });
     }
+    if (u.host === 'drive.test') {
+      const b = JSON.parse(opts.body); state.drive ||= { files: {}, n: 0 };
+      if (b.secret !== 'drive-secret') return J({ ok: false, error: 'denied' });
+      if (b.action === 'save') { const id = `f${++state.drive.n}`; state.drive.files[id] = { folder: b.folder, name: b.name, base64: b.base64 }; return J({ ok: true, id }); }
+      if (b.action === 'get') return J(state.drive.files[b.id] ? { ok: true, base64: state.drive.files[b.id].base64 } : { ok: false, error: 'missing' });
+      if (b.action === 'remove') { delete state.drive.files[b.id]; return J({ ok: true }); }
+    }
     if (u.host !== 'sheets.googleapis.com') return realFetch(url, opts);
     state.calls++;
     if (opts.headers.Authorization !== 'Bearer tok') return J({ error: { message: 'unauthenticated' } }, 401);

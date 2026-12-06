@@ -16,3 +16,8 @@ SESSION_SECRET=
 ARKESEL_API_KEY=
 # Approved sender ID, max 11 characters
 ARKESEL_SENDER_ID=DoctorFix
+
+# Photos in Google Drive (optional). Deploy apps-script/DriveUploader.gs as a web app, then paste its URL and secret.
+# Leave empty to keep photos inside the Google Sheet.
+DRIVE_UPLOAD_URL=
+DRIVE_UPLOAD_SECRET=
