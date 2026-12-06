@@ -6,7 +6,7 @@ import { money, dateShort, ago, today, downloadCsv, dateOnly } from '../core/for
 import { pageHead, region, statusBadge, payBadge, table, cell, pager, searchInput, select, empty } from '../ui/kit.js';
 import { query, go } from '../main.js';
 
-const FILTERS = ['Active', 'Received', 'In Progress', 'Ready for Collection', 'Collected', 'Cancelled', 'All'];
+const FILTERS = ['All', 'Active', 'Received', 'In Progress', 'Ready for Collection', 'Collected', 'Cancelled'];
 
 export default async function ({ user }) {
   const tech = user.role === 'technician';
