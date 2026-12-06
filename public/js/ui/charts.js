@@ -99,3 +99,74 @@ export function sparkline(values, { width = 200, height = 44, color = 'var(--bra
   return svg;
 }
 void darkAware; void palette; void PALETTE;
+
+// ---- dashboard charts ----
+// Line chart with one column per point; hover or touch highlights a column and shows its value.
+export function trendChart(data, { height = 300, tipFmt = money, label = (k) => [k, ''] } = {}) {
+  const W = 760, H = height, m = { t: 16, r: 8, b: 44, l: 8 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, n = data.length;
+  const max = niceMax(Math.max(...data.map((d) => d.value), 0)) || 10;
+  const cw = iw / n;
+  const x = (i) => m.l + cw * i + cw / 2, y = (v) => m.t + ih - (v / max) * ih;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Trend chart' });
+  const cols = data.map((d, i) => el('rect', { class: 'tcol', x: m.l + cw * i + 3, y: m.t, width: Math.max(cw - 6, 2), height: ih, rx: 8 }));
+  svg.append(...cols);
+  const step = Math.max(1, Math.ceil(n / 10));
+  data.forEach((d, i) => {
+    if (i % step) return;
+    const [a, b] = label(d.key);
+    const t1 = el('text', { class: 'axis strong', x: x(i), y: H - 22, 'text-anchor': 'middle' }); t1.textContent = a;
+    const t2 = el('text', { class: 'axis', x: x(i), y: H - 6, 'text-anchor': 'middle' }); t2.textContent = b;
+    svg.append(t1, t2);
+  });
+  const pts = data.map((d, i) => [x(i), y(d.value)]);
+  if (n > 1) {
+    const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+    svg.append(el('path', { d: `${path} L${pts.at(-1)[0]},${m.t + ih} L${pts[0][0]},${m.t + ih} Z`, fill: 'var(--brand)', 'fill-opacity': 0.1 }),
+      el('path', { d: path, fill: 'none', stroke: 'var(--brand)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, class: 'draw' }));
+  }
+  const guide = el('line', { class: 'tguide', x1: 0, x2: 0, y1: m.t, y2: m.t + ih, opacity: 0 });
+  const dot = el('circle', { class: 'tdot', r: 6, opacity: 0 });
+  svg.append(guide, dot);
+  const tip = h('div.ttip', { hidden: true });
+  const wrap = h('div.trend', svg, tip);
+  let cur = -1;
+  const show = (i) => {
+    if (i === cur) return; if (cur >= 0) cols[cur].classList.remove('on');
+    cur = i; if (i < 0) { guide.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); tip.hidden = true; return; }
+    cols[i].classList.add('on'); guide.setAttribute('x1', pts[i][0]); guide.setAttribute('x2', pts[i][0]); guide.setAttribute('opacity', 1);
+    dot.setAttribute('cx', pts[i][0]); dot.setAttribute('cy', pts[i][1]); dot.setAttribute('opacity', 1);
+    tip.hidden = false; tip.textContent = tipFmt(data[i].value);
+    tip.style.left = `${(pts[i][0] / W) * 100}%`; tip.style.top = `${(pts[i][1] / H) * 100}%`;
+  };
+  const at = (e) => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width * W - m.l) / cw))); };
+  svg.addEventListener('pointermove', (e) => show(at(e)));
+  svg.addEventListener('pointerdown', (e) => show(at(e)));
+  svg.addEventListener('pointerleave', () => show(-1));
+  show(n - 1);
+  return wrap;
+}
+
+// Small grey bars with the latest one picked out in colour.
+export function miniBars(values, { color = 'var(--brand)', width = 132, height = 72 } = {}) {
+  const v = values.length ? values.slice(-9) : [0], max = Math.max(...v, 1), bw = width / v.length;
+  const svg = el('svg', { viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true', class: 'minibars' });
+  v.forEach((x, i) => svg.append(el('rect', { x: i * bw + bw * 0.18, width: bw * 0.64, y: height - Math.max(6, (x / max) * height), height: Math.max(6, (x / max) * height), rx: bw * 0.32, class: i === v.length - 1 ? 'hi' : 'lo', style: i === v.length - 1 ? `fill:${color}` : '' })));
+  return svg;
+}
+
+// Overlapping bubbles sized by share. items: [{label, value, color}], up to three.
+export function bubbles(items) {
+  const tot = items.reduce((s, i) => s + i.value, 0) || 1;
+  const top = [...items].sort((a, b) => b.value - a.value).slice(0, 3);
+  const spots = [[125, 135], [238, 112], [84, 52]];
+  const svg = el('svg', { viewBox: '0 0 320 230', role: 'img', 'aria-label': 'Share of total', class: 'bubbles' });
+  [...top].reverse().forEach((it) => {
+    const i = top.indexOf(it), share = it.value / tot, r = 26 + Math.sqrt(share) * 78;
+    const g = el('g', { class: 'bub' });
+    g.append(el('circle', { cx: spots[i][0], cy: spots[i][1], r, fill: it.color, stroke: 'var(--surface)', 'stroke-width': 4 }));
+    const t = el('text', { x: spots[i][0], y: spots[i][1] + 6, 'text-anchor': 'middle', class: 'btxt', style: `font-size:${Math.max(13, r / 3.4)}px` }); t.textContent = `${Math.round(share * 100)}%`;
+    g.append(t); svg.append(g);
+  });
+  return svg;
+}
