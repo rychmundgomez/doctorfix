@@ -1,0 +1,106 @@
+/* Shell polish (loaded last): floating bottom bar, floating sidebar panel, tidy mobile lists and stat cards. */
+
+/* ---------- phones and small tablets ---------- */
+@media (max-width: 900px) {
+  /* floating pill bar with a raised centre action */
+  .tabbar { left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 8px; height: 66px; border-radius: 30px; display: flex; align-items: center; justify-content: space-between; gap: 2px;
+    background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(20px); backdrop-filter: saturate(1.6) blur(20px);
+    border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); box-shadow: 0 10px 30px rgba(13, 59, 45, 0.18), 0 2px 6px rgba(13, 59, 45, 0.08); overflow: visible; }
+  .tabbar a, .tabbar button { flex: 1 1 0; flex-direction: row; gap: 8px; min-height: 48px; max-width: 64px; padding: 0; border-radius: 22px; color: var(--text-3); overflow: hidden; transition: flex-grow var(--t-slow) var(--ease), max-width var(--t-slow) var(--ease), background var(--t-fast), color var(--t-fast), transform var(--t-fast); }
+  .tabbar a span, .tabbar button span { display: none; font-size: 13px; font-weight: 650; letter-spacing: 0; white-space: nowrap; }
+  .tabbar a .icon, .tabbar button .icon { flex: none; }
+  .tabbar a[aria-current='page']:not(.tab-add) { flex-grow: 2.6; max-width: 150px; background: var(--brand); color: var(--on-brand); box-shadow: 0 6px 14px color-mix(in srgb, var(--brand) 40%, transparent); }
+  .tabbar a[aria-current='page']:not(.tab-add) span { display: inline; }
+  .tabbar a[aria-current='page']:not(.tab-add) .icon { background: none; padding: 0; width: 22px; height: 22px; margin: 0; stroke-width: 2.2; }
+  .tabbar .tab-add { flex: 0 0 62px; max-width: 62px; height: 62px; min-height: 62px; margin: -26px 2px 0; border-radius: 50%; background: var(--brand); color: var(--on-brand); border: 5px solid var(--bg);
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--brand) 45%, transparent); overflow: visible; }
+  .tabbar .tab-add .icon { width: 26px; height: 26px; }
+  .tabbar .tab-add:active { transform: scale(0.92); }
+  .fab { display: none !important; }
+  .page { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
+  .toasts { bottom: calc(100px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- tidy lists and stat cards on phones ---------- */
+@media (max-width: 900px) {
+  :not(.bento) > .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  :not(.bento) > .kpis .kpi, :not(.bento) > .kpis .kpi.t-hero { flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 14px 16px; border-radius: 18px; }
+  :not(.bento) > .kpis .kpi .chip { width: 34px; height: 34px; border-radius: 11px; }
+  :not(.bento) > .kpis .kpi .k-label { font-size: 13px; }
+  :not(.bento) > .kpis .kpi .k-value { font-size: clamp(19px, 6vw, 24px); white-space: nowrap; }
+  :not(.bento) > .kpis .kpi .k-foot { font-size: 12px; }
+
+  .card:has(.table.stack-m) { background: transparent; box-shadow: none; border: 0; overflow: visible; }
+  .card:has(.table.stack-m) .table-wrap { overflow: visible; }
+  .table.stack-m tbody { display: grid; gap: 12px; padding: 2px 0 6px; }
+  .table.stack-m tr { background: var(--surface); border: 0 !important; border-radius: 18px; padding: 14px 16px 10px; box-shadow: var(--card-shadow, 0 1px 3px rgba(13, 59, 45, 0.08)); }
+  .table.stack-m tr.click:active { transform: scale(0.985); transition: transform var(--t-fast); }
+  .table.stack-m td { display: flex !important; align-items: center; justify-content: space-between; gap: 16px; padding: 9px 0 !important; text-align: right !important; font-size: var(--fs-sm); }
+  .table.stack-m td + td { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent) !important; }
+  .table.stack-m td[data-label]::before { min-width: 0; flex: none; color: var(--text-3); font-size: 12px; font-weight: 500; }
+  .table.stack-m td:first-child { display: block !important; text-align: left !important; padding: 0 0 10px !important; font-size: var(--fs-base); font-weight: 650; }
+  .table.stack-m td:first-child::before { display: none; }
+  .table.stack-m td.right, .table.stack-m td.num { font-variant-numeric: tabular-nums; }
+  .card:has(.table.stack-m) .pager { background: transparent; border: 0; padding: 6px 4px 0; color: var(--text-3); }
+}
+
+/* ---------- desktop sidebar: floating rounded panel, wordmark instead of the big logo ---------- */
+.brand-row { display: flex; align-items: center; gap: 8px; }
+.brand-row .brand { flex: 1; min-width: 0; text-decoration: none; }
+.brand .brand-tile { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: #fff; border-radius: 13px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.18); }
+.brand .brand-tile img { height: 28px; width: auto; }
+.brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.brand-text b { color: #fff; font-size: 16px; font-weight: 750; letter-spacing: -0.02em; }
+.brand-text span { color: var(--side-faint); font-size: 11px; font-weight: 500; white-space: nowrap; }
+.collapse-top { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--side-ink); cursor: pointer; transition: background var(--t-fast), color var(--t-fast); }
+.collapse-top:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+
+@media (min-width: 901px) {
+  .app { background: var(--bg); }
+  .sidebar { position: sticky; top: 12px; margin: 12px 0 12px 12px; height: calc(var(--app-h, 100dvh) - 24px); padding: 16px 10px 12px; border-radius: 26px; overflow: hidden;
+    background: linear-gradient(180deg, var(--side-top), var(--side-bg)); box-shadow: 0 18px 40px -12px rgba(13, 59, 45, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+  .app.collapsed .sidebar { padding-left: 10px; }
+  .main { border-radius: 0; background: transparent; }
+  .sidebar .brand { padding: 0; min-height: 44px; justify-content: flex-start; gap: 10px; }
+  .sidebar .brand-row { padding: 0 4px 10px; border-bottom: 1px solid var(--side-line); margin-bottom: 2px; }
+  .nav { gap: 3px; }
+  .nav-group { padding: 14px 12px 4px; }
+  .nav a { height: 42px; margin-right: 0; padding: 0 12px; background: transparent; border-radius: 13px; gap: 12px; }
+  .nav a:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+  .nav a[aria-current='page'] { background: rgba(255, 255, 255, 0.17); color: #fff; font-weight: 650; border-radius: 13px; margin-right: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 14px -6px rgba(0, 0, 0, 0.35); }
+  .nav a[aria-current='page'] .icon { color: #9ae8c3; stroke-width: 2.3; }
+  .nav a[aria-current='page']::before, .nav a[aria-current='page']::after { display: none; }
+  .rail-btn { height: 42px; margin-right: 0; background: transparent; border-radius: 13px; }
+  .rail-btn:hover { background: rgba(255, 255, 255, 0.1); }
+  .sidebar-foot { border-top: 1px solid var(--side-line); padding-top: 10px; }
+  /* collapsed: slim rail, toggle on top like a rail, no wordmark */
+  .app.collapsed .brand-row { flex-direction: column; justify-content: center; padding-bottom: 8px; }
+  .app.collapsed .brand-row .brand { display: none; }
+  .app.collapsed .collapse-top { width: 42px; height: 42px; }
+  .app.collapsed .sidebar { align-items: stretch; }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .app:not(.collapsed) .brand-text, .app:not(.collapsed) .collapse-top, .app.collapsed .collapse-top { display: none; }
+  .app .brand-row .brand, .app.collapsed .brand-row .brand { display: flex; justify-content: center; }
+  .app:not(.collapsed) .brand-row { justify-content: center; }
+}
+@media (max-width: 900px) {
+  .brand-row { padding: 4px 6px 12px; border-bottom: 1px solid var(--side-line); }
+  .collapse-top { display: none; }
+  .sidebar .brand { padding: 0; }
+  .nav a[aria-current='page'] { background: rgba(255, 255, 255, 0.17); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16); border-radius: 13px; }
+}
+
+/* tidy filter bars and page headers on phones */
+@media (max-width: 900px) {
+  .toolbar, .filters-bar { grid-auto-flow: row dense; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .toolbar > * { min-width: 0; width: 100%; max-width: none; }
+  .toolbar .grow { grid-column: 1 / -1; flex: none; }
+  .toolbar .sp { display: none; }
+  .page-head { gap: 12px; padding-bottom: 12px; margin-bottom: 16px; }
+}
+@media (max-width: 900px) {
+  .toolbar > .row { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  .toolbar > .row > * { min-width: 0; width: 100%; }
+  .toolbar > .row > .muted { width: auto; }
+}
