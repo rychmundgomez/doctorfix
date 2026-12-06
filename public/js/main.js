@@ -211,6 +211,21 @@ document.addEventListener('pointerdown', (e) => {
 });
 initDatePickers();
 window.addEventListener('hashchange', render);
+// iOS keeps the old layout viewport after a rotation; re-assert the viewport and publish the real height.
+{
+  const meta = document.querySelector('meta[name=viewport]'), base = meta?.content;
+  const measure = () => document.documentElement.style.setProperty('--app-h', `${window.innerHeight}px`);
+  const refresh = () => {
+    measure();
+    if (!meta) return;
+    meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
+    setTimeout(() => { meta.content = base; measure(); window.dispatchEvent(new Event('resize')); }, 250);
+  };
+  measure();
+  window.addEventListener('resize', measure);
+  window.addEventListener('orientationchange', () => { measure(); setTimeout(refresh, 120); });
+  screen.orientation?.addEventListener?.('change', () => setTimeout(refresh, 120));
+}
 window.addEventListener('df:signedout', () => showLogin('Your session has expired. Please sign in again.'));
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && state.user) { e.preventDefault(); openSearch(); } });
 window.addEventListener('beforeprint', () => document.body.classList.add('printing'));
