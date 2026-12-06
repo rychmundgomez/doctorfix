@@ -29,8 +29,8 @@ export default async function () {
     body.replaceChildren(h('div.sk', { style: 'height:420px;border-radius:16px;grid-column:1/-1' }), skeletonBlock(300));
     try {
       const q = st.range === 'custom' ? { range: 'custom', from: st.from, to: st.to } : { range: st.range };
-      const [o, a] = await Promise.all([api('dashboard.overview', q), api('dashboard.analytics', { ...q, range: q.range === 'today' ? 'week' : q.range })]);
-      body.replaceChildren(...view(o, a, st, pickWeek));
+      const [o, a, bz] = await Promise.all([api('dashboard.overview', q), api('dashboard.analytics', { ...q, range: q.range === 'today' ? 'week' : q.range }), api('dashboard.busy', {}).catch(() => null)]);
+      body.replaceChildren(...view(o, a, st, pickWeek, bz));
     } catch (e) { body.replaceChildren(empty('circle-alert', 'Could not load the dashboard', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
   }
   load();
@@ -41,7 +41,7 @@ function stat(label, value, tone, series, foot) {
   return h('div.card.stat', h('div.stat-main', h('div.stat-label', label), h('div.stat-value.num', h('span.chip.' + tone, icon(tone === 'rose' ? 'clock' : tone === 'sun' ? 'clipboard-list' : 'banknote', 18)), value), foot && h('div.stat-foot', foot)), miniBars(series, { color: `var(--tone-${tone})` }));
 }
 
-function view(o, a, st, pickWeek) {
+function view(o, a, st, pickWeek, bz) {
   const range = st.range;
   const k = o.kpis;
   const vol = a.volume.map((x) => x.value), rev = a.revenue.map((x) => x.value);
@@ -75,10 +75,29 @@ function view(o, a, st, pickWeek) {
     h('div.col-run', runCard, progress),
     history,
     recap,
+    bz && bz.total > 0 && busyCard(bz),
     weekPicker({ from: range === 'custom' ? st.from : '', to: range === 'custom' ? st.to : '', onPick: pickWeek }),
     jobList('Ready to collect', 'package', o.readyForCollection, (x) => `${x.device} · ${ago(x.completedAt || x.receivedAt)}`, 'Nothing waiting for pickup'),
     jobList('Running late', 'clock', o.attention, (x) => x.reason, 'No late or stuck jobs'),
   ];
+}
+
+const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const hr12 = (n) => `${n % 12 || 12}${n < 12 ? 'am' : 'pm'}`;
+function busyCard(bz) {
+  const H0 = 8, H1 = 20, hours = Array.from({ length: H1 - H0 + 1 }, (_, i) => H0 + i);
+  const max = Math.max(1, ...bz.grid.flatMap((r) => r.slice(H0, H1 + 1)));
+  const peak = bz.peak;
+  const cell = (n, d, hh) => h('i.hm', { style: `--l:${n ? Math.round(18 + (n / max) * 82) : 0}%`, 'data-n': n ? '1' : '0', title: `${WD[d]} ${hr12(hh)}: ${n} ${n === 1 ? 'job or payment' : 'jobs and payments'}` });
+  return h('div.card.busy',
+    h('div.card-head', h('h2', 'Busy times'), h('span.muted.hm-sub', 'Last 12 weeks')),
+    h('div.hm-wrap',
+      h('div.hm-grid', { style: `--cols:${hours.length}` },
+        h('span'), ...hours.map((x) => h('span.hm-h', (x - H0) % 2 === 0 ? hr12(x) : '')),
+        ...WD.flatMap((w, d) => [h('span.hm-d', w), ...hours.map((hh) => cell(bz.grid[d][hh], d, hh))]))),
+    h('div.hm-foot',
+      peak ? h('span', 'Busiest: ', h('b', `${WD[peak.day]} ${hr12(peak.hour)}–${hr12((peak.hour + 1) % 24)}`)) : h('span'),
+      h('span.hm-legend', 'Quiet', h('i.hm', { style: '--l:18%', 'data-n': '1' }), h('i.hm', { style: '--l:50%', 'data-n': '1' }), h('i.hm', { style: '--l:100%', 'data-n': '1' }), 'Busy')));
 }
 
 function jobList(title, ic, items = [], sub, none) {
