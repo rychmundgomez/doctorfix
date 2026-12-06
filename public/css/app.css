@@ -476,3 +476,29 @@ html.vp-fix .login-col { margin: auto; }
 .track-steps li.cur .dot { border-color: var(--brand); color: var(--brand-strong); box-shadow: 0 0 0 5px var(--brand-soft); }
 .track-steps li.cur { color: var(--text); font-weight: 600; }
 .track-note { margin: 0; color: var(--text-2); }
+
+/* order photos */
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s3); padding: var(--s4); }
+.photo-thumb { position: relative; aspect-ratio: 1; border: 0; padding: 0; border-radius: 14px; overflow: hidden; cursor: pointer; background: var(--surface-3); transition: transform var(--t-fast) var(--spring, ease); }
+.photo-thumb:hover { transform: scale(1.03); }
+.photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-thumb .tag { position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(10, 48, 34, .78); color: #fff; }
+.photo-thumb .tag.after { background: var(--brand); }
+.photo-full { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 12px; background: var(--surface-3); }
+
+/* orders: quick action + filters */
+.btn.quick { height: 28px; padding: 0 10px; font-size: 12px; gap: 4px; white-space: nowrap; }
+.toolbar .row .input.sm, .toolbar .date-btn { height: 36px; min-width: 120px; }
+.toolbar { flex-wrap: wrap; }
+
+/* alerts bell */
+.bell { position: relative; }
+.bell-badge { position: absolute; top: 2px; right: 2px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--danger, #c0392b); color: #fff; font-size: 10px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--bg); box-sizing: content-box; }
+.bell-badge[hidden] { display: none; }
+.alert-list { display: grid; gap: 4px; }
+.alert-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; color: var(--text); transition: background var(--t-fast); }
+.alert-row:hover { background: var(--overlay-hover); }
+.alert-row b { display: block; font-size: var(--fs-sm); } .alert-row small { color: var(--text-3); }
+.toolbar .search, .toolbar > label { flex: 1 1 280px; min-width: 240px; }
+.bell { width: 40px; height: 40px; overflow: visible; }
+.bell .bell-badge { top: -2px; right: -2px; }

@@ -1,6 +1,6 @@
 # DoctorFix CRM
 
-Repair-shop CRM for DoctorFix Instant Phone Repairs. Cloudflare Pages (static frontend, no build step) + one Pages Function (`/api`). Data lives in a Google Sheet through the Sheets REST API with a service account (token signed with Web Crypto; no Apps Script, no Google SDK). SMS goes through Arkesel.
+Repair-shop CRM for DoctorFix Premium Phone Repairs. Cloudflare Pages (static frontend, no build step) + one Pages Function (`/api`). Data lives in a Google Sheet through the Sheets REST API with a service account (token signed with Web Crypto; no Apps Script, no Google SDK). SMS goes through Arkesel.
 
 ## Modules
 Dashboard · Orders (5-step intake, status workflow, timeline, receipt and job-sheet printing) · Customers · Technicians · Payments (append-only ledger, refunds) · Inventory (movement ledger, low-stock alerts) · Expenses · Reports (sales, repairs, financial, inventory, CSV and print) · Messages (SMS log, retry) · Settings (business, SMS templates, receipt terms, staff accounts) · global search (Ctrl/⌘ K) · activity log.

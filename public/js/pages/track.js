@@ -23,7 +23,7 @@ export function showTrack(root) {
       h('dl.dl', { style: 'grid-template-columns:120px 1fr' }, h('dt', 'Received'), h('dd', dateOnly(r.receivedAt)), r.expectedDate && [h('dt', 'Expected'), h('dd', dateOnly(r.expectedDate))], r.completedAt && [h('dt', 'Finished'), h('dd', dateOnly(r.completedAt))]));
   };
   mount(root, h('div.login.track',
-    h('aside.login-side', h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Instant Phone Repairs' }), h('p.login-tag', 'Track your repair')),
+    h('aside.login-side', h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Premium Phone Repairs' }), h('p.login-tag', 'Track your repair')),
     h('main.login-main', h('div.login-col',
       h('div.login-head', h('h1', 'Where is my phone?'), h('p', 'Enter your order number and the phone number on the order.')),
       h('form', { onsubmit: async (e) => {
@@ -31,5 +31,5 @@ export function showTrack(root) {
         try { const r = await api('track.lookup', { ref: ref.value, phone: phone.value }); out.replaceChildren(result(r)); }
         catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; btn.textContent = 'Check status'; }
       } }, h('div.field', ref), h('div.field', phone), err, btn), out,
-      h('div.foot', h('span', 'DoctorFix Instant Phone Repairs'))))));
+      h('div.foot', h('span', 'DoctorFix Premium Phone Repairs'))))));
 }

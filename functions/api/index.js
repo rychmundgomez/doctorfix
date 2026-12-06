@@ -15,6 +15,7 @@ import * as dashboard from '../../lib/services/dashboard.js';
 import * as reports from '../../lib/services/reports.js';
 import * as messages from '../../lib/services/messages.js';
 import * as settings from '../../lib/services/settings.js';
+import * as extras from '../../lib/services/extras.js';
 import * as track from '../../lib/services/track.js';
 import * as users from '../../lib/services/users.js';
 
@@ -22,6 +23,13 @@ import * as users from '../../lib/services/users.js';
 const ACTIONS = {
   'dashboard.overview': ['dashboard.view', dashboard.overview],
   'dashboard.analytics': ['dashboard.view', dashboard.analytics],
+
+  'dashboard.alerts': ['orders.view', extras.alerts],
+  'dashboard.closing': ['dashboard.view', extras.closing],
+  'dashboard.sendClosing': ['sms.send', extras.sendClosing],
+  'photos.list': ['orders.view', extras.photosList],
+  'photos.add': ['orders.status', extras.photosAdd],
+  'photos.remove': ['orders.write', extras.photosRemove],
 
   'orders.list': ['orders.view', orders.list],
   'orders.get': ['orders.view', orders.get],

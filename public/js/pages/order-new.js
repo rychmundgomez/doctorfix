@@ -87,7 +87,7 @@ export default async function () {
     if (busy) return; busy = true; btn.disabled = true; btn.replaceChildren(icon('loader-circle', 16, 'spin'), 'Saving…');
     try {
       const est = Number(d.repair.estimatedCost) || 0, dep = Number(d.payment.amount) || 0;
-      const r = await api('orders.create', { idempotencyKey: d.key, customer: d.customer.id ? { id: d.customer.id } : { name: d.customer.name, phone: d.customer.phone }, device: { ...d.device }, repair: { reportedProblem: d.repair.reportedProblem, estimatedCost: est, expectedDate: d.repair.expectedDate, technicianId: d.repair.technicianId }, payment: dep > 0 ? { amount: dep, method: d.payment.method } : undefined });
+      const r = await api('orders.create', { idempotencyKey: d.key, returnOfId: d.returnOfId || '', customer: d.customer.id ? { id: d.customer.id } : { name: d.customer.name, phone: d.customer.phone }, device: { ...d.device }, repair: { reportedProblem: d.repair.reportedProblem, estimatedCost: est, expectedDate: d.repair.expectedDate, technicianId: d.repair.technicianId }, payment: dep > 0 ? { amount: dep, method: d.payment.method } : undefined });
       try { sessionStorage.removeItem(KEY); } catch {}
       toast(r.__message || 'Order created');
       go(`orders/${r.id}?new=1`);

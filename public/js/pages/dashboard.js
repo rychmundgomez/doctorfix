@@ -2,6 +2,8 @@
 import { h, icon } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { money, moneyShort, num, ago, dateShort } from '../core/format.js';
+import { modal, toast } from '../ui/overlay.js';
+import { can } from '../core/state.js';
 import { empty, skeletonBlock } from '../ui/kit.js';
 import { weekPicker } from '../ui/weekpicker.js';
 import { trendChart, miniBars, bubbles, sparkline } from '../ui/charts.js';
@@ -21,7 +23,7 @@ export default async function () {
   const from = h('input.input', { type: 'date', 'aria-label': 'From' }), to = h('input.input', { type: 'date', 'aria-label': 'To' });
   const custom = h('div.custom-range', { hidden: true }, from, h('span', 'to'), to, h('button.btn.sm.dark', { type: 'button', onclick: () => { st.from = from.value; st.to = to.value; if (st.from && st.to) load(); } }, 'Apply'));
   const sync = () => { [...seg.children].forEach((b, i) => b.setAttribute('aria-pressed', String(RANGES[i][0] === st.range))); custom.hidden = st.range !== 'custom'; };
-  const head = h('div.page-head', h('div', h('h1', 'Dashboard')), h('div.showing', h('span', 'Showing data for'), seg, custom));
+  const head = h('div.page-head', h('div', h('h1', 'Dashboard')), h('div.showing', h('span', 'Showing data for'), seg, custom, h('button.btn.sm', { type: 'button', onclick: closeDay }, icon('moon', 14), 'Close the day')));
   const pickWeek = (f, t) => { st.range = 'custom'; st.from = f; st.to = t; from.value = f; to.value = t; sync(); load(); };
   async function load() {
     body.replaceChildren(h('div.sk', { style: 'height:420px;border-radius:16px;grid-column:1/-1' }), skeletonBlock(300));
@@ -82,4 +84,17 @@ function view(o, a, st, pickWeek) {
 function jobList(title, ic, items = [], sub, none) {
   return h('div.card.joblist', h('div.card-head', h('h2', title), items.length > 0 && h('span.count', String(items.length))),
     items.length ? h('div.hlist', items.slice(0, 5).map((x) => h('a.hrow', { href: `#/orders/${x.id}` }, h('span.ht', h('b', x.customer), h('small', sub(x))), h('span.hw', x.ref || '')))) : empty(ic, none));
+}
+
+// End-of-day summary: cash in by method, jobs moved, what is still owed. Can be texted to the owner.
+async function closeDay() {
+  let s;
+  try { s = await api('dashboard.closing'); } catch (e) { toast(e.message, 'err'); return; }
+  const g = (n) => money(n);
+  const row = (k, v) => h('div.row.between', { style: 'font-size:14px' }, h('span.sub', k), h('b.num', v));
+  modal({ title: 'Close the day', sub: s.day,
+    body: h('div.stack-sm', row('Cash in', g(s.collected)), ...s.methods.map((m) => h('div.row.between', { style: 'font-size:13px;padding-left:12px' }, h('span.muted', m.method), h('span.num', g(m.total)))), row('Expenses', g(s.expenses)), h('div.divider'),
+      row('Phones received', String(s.received)), row('Repairs finished', String(s.ready)), row('Phones collected', String(s.collectedJobs)), h('div.divider'), row('Still in the shop', String(s.stillOpen)), row('Owed by customers', g(s.owed))),
+    footer: (close) => [h('button.btn', { onclick: async () => { try { await navigator.clipboard.writeText(s.text); toast('Copied'); } catch { toast('Could not copy', 'err'); } } }, icon('copy', 14), 'Copy'),
+      can('sms.send') && h('button.btn.dark', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { const r = await api('dashboard.sendClosing', {}); toast(r.__message || 'Sent'); close(); } catch (ex) { toast(ex.message, 'err'); b.disabled = false; } } }, icon('send', 14), 'Text to owner')] });
 }
