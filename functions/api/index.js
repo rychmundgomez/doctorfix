@@ -78,6 +78,7 @@ const ACTIONS = {
   'users.create': ['users.manage', users.create],
   'users.update': ['users.manage', users.update],
   'auth.changeCredential': [null, users.changeCredential],
+  'auth.setAvatar': [null, users.setAvatar],
 };
 
 const json = (body, status = 200, headers = {}) =>
@@ -141,7 +142,7 @@ export async function onRequest({ request, env }) {
   }
 }
 
-const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, technicianId: u.technicianId || '' });
+const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, technicianId: u.technicianId || '', avatar: u.avatar || '' });
 
 async function pvFor(cfg, db, user) {
   if (user.id === 'env-admin') return cfg.adminPasswordHash.slice(-8);

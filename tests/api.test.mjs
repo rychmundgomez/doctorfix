@@ -279,3 +279,20 @@ test('everything added to an order is added to its price automatically', async (
   assert.equal((await call('orders.get', { id })).data.order.total, 100);
   assert.equal((await call('inventory.list', { q: 'Camon 20' })).data.items[0].qty, 3);
 });
+
+test('profile photos: own photo, admin sets another, bad data and other people are refused', async () => {
+  const pic = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  const kofi = await call('users.create', { username: 'kofi', name: 'Kofi Boateng', role: 'manager', secret: 'Secret2024' });
+  ok(kofi);
+  const login = await call('auth.login', { username: 'kofi', password: 'Secret2024' }, { raw: true, as: '' });
+  const kc = login.set.split(';')[0];
+  ok(await call('auth.setAvatar', { avatar: pic }, { as: kc }), 'own photo');
+  assert.equal((await call('auth.me', {}, { as: kc })).data.user.avatar, pic);
+  assert.equal((await call('auth.setAvatar', { avatar: 'data:text/html;base64,AAAA' }, { as: kc })).status, 400);
+  assert.equal((await call('auth.setAvatar', { avatar: 'x'.repeat(50) }, { as: kc })).status, 400);
+  assert.equal((await call('auth.setAvatar', { avatar: pic, id: 'env-admin' }, { as: kc })).status, 403);
+  ok(await call('auth.setAvatar', { avatar: '', id: kofi.data.id }), 'admin clears it');
+  assert.equal((await call('auth.me', {}, { as: kc })).data.user.avatar, '');
+  ok(await call('auth.setAvatar', { avatar: pic, id: kofi.data.id }), 'admin sets it');
+  assert.equal((await call('users.list')).data.items.find((u) => u.username === 'kofi').avatar, pic);
+});

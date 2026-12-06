@@ -2,7 +2,7 @@ import { h, icon } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { can } from '../core/state.js';
 import { money, initials, phoneFmt } from '../core/format.js';
-import { pageHead, field, input, select, badge, empty } from '../ui/kit.js';
+import { pageHead, field, input, select, badge, empty, paged } from '../ui/kit.js';
 import { modal, toast } from '../ui/overlay.js';
 
 function form(t, done) {
@@ -19,10 +19,10 @@ export default async function () {
     body.replaceChildren(h('div.sk', { style: 'height:240px;border-radius:12px' }));
     try {
       const r = await api('technicians.list', st);
-      body.replaceChildren(r.items.length ? h('div.grid.c3', r.items.map((t) => h('div.card', h('div.card-body', h('div.row', { style: 'gap:12px;margin-bottom:16px' }, h('div.avatar.lg', initials(t.name)), h('div', { style: 'min-width:0;flex:1' }, h('div', { style: 'font-weight:600' }, t.name), h('div.muted.truncate', t.specialisation || phoneFmt(t.phone) || 'Technician')), t.status !== 'Active' && badge('Inactive', 'muted')),
+      body.replaceChildren(r.items.length ? paged(r.items, (list) => h('div.grid.c3', list.map((t) => h('div.card', h('div.card-body', h('div.row', { style: 'gap:12px;margin-bottom:16px' }, h('div.avatar.lg', initials(t.name)), h('div', { style: 'min-width:0;flex:1' }, h('div', { style: 'font-weight:600' }, t.name), h('div.muted.truncate', t.specialisation || phoneFmt(t.phone) || 'Technician')), t.status !== 'Active' && badge('Inactive', 'muted')),
         h('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center' }, [['Done', t.completed], ['In repair', t.inProgress], ['Queued', t.pending]].map(([k, v]) => h('div', h('div.num', { style: 'font-size:22px;font-weight:600' }, v), h('div.muted', { style: 'font-size:12px' }, k)))),
         h('div.divider'), h('dl.dl', { style: 'grid-template-columns:110px 1fr;font-size:13px' }, h('dt', 'Avg. turnaround'), h('dd.num', t.avgHours == null ? '—' : t.avgHours < 48 ? `${t.avgHours} hours` : `${(t.avgHours / 24).toFixed(1)} days`), h('dt', 'Revenue'), h('dd.num', money(t.revenue)))),
-        can('technicians.write') && h('div.card-foot', h('span', ''), h('button.btn.ghost.sm', { onclick: () => form(t, load) }, icon('pencil', 14), 'Edit'))))) : empty('wrench', 'No technicians yet', 'Add your repair staff to assign jobs and track performance.', can('technicians.write') && h('button.btn.primary', { onclick: () => form(null, load) }, 'Add technician')));
+        can('technicians.write') && h('div.card-foot', h('span', ''), h('button.btn.ghost.sm', { onclick: () => form(t, load) }, icon('pencil', 14), 'Edit'))))), 6) : empty('wrench', 'No technicians yet', 'Add your repair staff to assign jobs and track performance.', can('technicians.write') && h('button.btn.primary', { onclick: () => form(null, load) }, 'Add technician')));
     } catch (e) { body.replaceChildren(empty('circle-alert', 'Could not load technicians', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
   }
   load();

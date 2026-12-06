@@ -106,10 +106,10 @@ export function trendChart(data, { height = 300, tipFmt = money, label = (k) => 
   const W = 760, H = height, m = { t: 16, r: 8, b: 44, l: 8 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b, n = data.length;
   const max = niceMax(Math.max(...data.map((d) => d.value), 0)) || 10;
-  const cw = iw / n;
-  const x = (i) => m.l + cw * i + cw / 2, y = (v) => m.t + ih - (v / max) * ih;
+  const cw = n <= 6 ? Math.min(iw / n, 110) : iw / n, off = m.l + (iw - cw * n) / 2;   // few points: keep columns slim and centred
+  const x = (i) => off + cw * i + cw / 2, y = (v) => m.t + ih - (v / max) * ih;
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Trend chart' });
-  const cols = data.map((d, i) => el('rect', { class: 'tcol', x: m.l + cw * i + 3, y: m.t, width: Math.max(cw - 6, 2), height: ih, rx: 8 }));
+  const cols = data.map((d, i) => el('rect', { class: 'tcol', x: off + cw * i + 3, y: m.t, width: Math.max(cw - 6, 2), height: ih, rx: 8 }));
   svg.append(...cols);
   const step = Math.max(1, Math.ceil(n / 10));
   data.forEach((d, i) => {
@@ -120,7 +120,9 @@ export function trendChart(data, { height = 300, tipFmt = money, label = (k) => 
     svg.append(t1, t2);
   });
   const pts = data.map((d, i) => [x(i), y(d.value)]);
-  if (n > 1) {
+  if (n <= 3) {   // too few points for a line: draw bars
+    data.forEach((d, i) => { const bw = Math.min(cw * 0.5, 90); svg.append(el('rect', { x: x(i) - bw / 2, y: y(d.value), width: bw, height: Math.max(m.t + ih - y(d.value), 2), rx: 8, fill: 'var(--brand)', 'fill-opacity': 0.85 })); });
+  } else {
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
     svg.append(el('path', { d: `${path} L${pts.at(-1)[0]},${m.t + ih} L${pts[0][0]},${m.t + ih} Z`, fill: 'var(--brand)', 'fill-opacity': 0.1 }),
       el('path', { d: path, fill: 'none', stroke: 'var(--brand)', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, class: 'draw' }));
@@ -134,12 +136,12 @@ export function trendChart(data, { height = 300, tipFmt = money, label = (k) => 
   const show = (i) => {
     if (i === cur) return; if (cur >= 0) cols[cur].classList.remove('on');
     cur = i; if (i < 0) { guide.setAttribute('opacity', 0); dot.setAttribute('opacity', 0); tip.hidden = true; return; }
-    cols[i].classList.add('on'); guide.setAttribute('x1', pts[i][0]); guide.setAttribute('x2', pts[i][0]); guide.setAttribute('opacity', 1);
-    dot.setAttribute('cx', pts[i][0]); dot.setAttribute('cy', pts[i][1]); dot.setAttribute('opacity', 1);
+    cols[i].classList.add('on'); guide.setAttribute('x1', pts[i][0]); guide.setAttribute('x2', pts[i][0]); guide.setAttribute('opacity', n <= 3 ? 0 : 1);
+    dot.setAttribute('cx', pts[i][0]); dot.setAttribute('cy', pts[i][1]); dot.setAttribute('opacity', n <= 3 ? 0 : 1);
     tip.hidden = false; tip.textContent = tipFmt(data[i].value);
     tip.style.left = `${(pts[i][0] / W) * 100}%`; tip.style.top = `${(pts[i][1] / H) * 100}%`;
   };
-  const at = (e) => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width * W - m.l) / cw))); };
+  const at = (e) => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width * W - off) / cw))); };
   svg.addEventListener('pointermove', (e) => show(at(e)));
   svg.addEventListener('pointerdown', (e) => show(at(e)));
   svg.addEventListener('pointerleave', () => show(-1));
@@ -159,17 +161,21 @@ export function miniBars(values, { color = 'var(--brand)', width = 132, height =
 export function bubbles(items) {
   const tot = items.reduce((s, i) => s + i.value, 0) || 1;
   const top = [...items].sort((a, b) => b.value - a.value).slice(0, 3);
-  const spots = [[0, 0], [0.95, -0.42], [-0.62, -0.82]];   // offsets in units of the largest radius
-  const radii = top.map((it) => 26 + Math.sqrt(it.value / tot) * 78), R = radii[0] || 1;
-  const circles = top.map((it, i) => ({ it, r: radii[i], x: spots[i][0] * R, y: spots[i][1] * R }));
-  const x0 = Math.min(...circles.map((c) => c.x - c.r)) - 6, x1 = Math.max(...circles.map((c) => c.x + c.r)) + 6;
-  const y0 = Math.min(...circles.map((c) => c.y - c.r)) - 6, y1 = Math.max(...circles.map((c) => c.y + c.r)) + 6;
+  const radii = top.map((it) => 24 + Math.sqrt(it.value / tot) * 70), g = 6;
+  const circles = top.map((it, i) => ({ it, r: radii[i], x: 0, y: 0 }));
+  if (circles.length > 1) {   // big circle on the left, the rest stacked on its right, never touching
+    const rest = circles.slice(1), h = rest.reduce((s, c) => s + c.r * 2, 0) + g * (rest.length - 1);
+    let y = -h / 2;
+    rest.forEach((c) => { c.y = y + c.r; y += c.r * 2 + g; c.x = Math.sqrt(Math.max(0, (circles[0].r + c.r + g) ** 2 - c.y ** 2)); });
+  }
+  const x0 = Math.min(...circles.map((c) => c.x - c.r)) - 4, x1 = Math.max(...circles.map((c) => c.x + c.r)) + 4;
+  const y0 = Math.min(...circles.map((c) => c.y - c.r)) - 4, y1 = Math.max(...circles.map((c) => c.y + c.r)) + 4;
   const svg = el('svg', { viewBox: `${x0} ${y0} ${x1 - x0} ${y1 - y0}`, role: 'img', 'aria-label': 'Share of total', class: 'bubbles' });
   circles.forEach((c) => {
-    const share = c.it.value / tot, g = el('g', { class: 'bub' });
-    g.append(el('circle', { cx: c.x, cy: c.y, r: c.r, fill: c.it.color, stroke: 'var(--surface)', 'stroke-width': 4 }));
-    const t = el('text', { x: c.x - (c === circles[0] && circles.length > 1 ? c.r * 0.28 : 0), y: c.y + c.r / 8, 'text-anchor': 'middle', class: 'btxt', style: `font-size:${Math.max(13, c.r / 3.2)}px` }); t.textContent = `${Math.round(share * 100)}%`;
-    g.append(t); svg.append(g);
+    const share = c.it.value / tot, g2 = el('g', { class: 'bub' });
+    g2.append(el('circle', { cx: c.x, cy: c.y, r: c.r, fill: c.it.color }));
+    const t = el('text', { x: c.x, y: c.y, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: 'btxt', style: `font-size:${Math.max(12, c.r / 3)}px` }); t.textContent = `${Math.round(share * 100)}%`;
+    g2.append(t); svg.append(g2);
   });
   return svg;
 }

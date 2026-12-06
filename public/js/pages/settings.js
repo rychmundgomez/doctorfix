@@ -3,7 +3,8 @@ import { h, icon } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { can, state } from '../core/state.js';
 import { ago, initials } from '../core/format.js';
-import { pageHead, field, input, textarea, select, toggle, badge, empty, formData } from '../ui/kit.js';
+import { pageHead, field, input, textarea, select, toggle, badge, empty, formData, paged } from '../ui/kit.js';
+import { avatar, photoDialog } from '../ui/photo.js';
 import { secretInput } from '../ui/secret.js';
 import { modal, toast } from '../ui/overlay.js';
 
@@ -39,10 +40,11 @@ export default async function () {
         const r = await api('users.list');
         const mine = (u) => u.username === state.user.username;
         box.replaceChildren(h('div.card-head', h('h2', 'Staff accounts'), h('button.btn.sm.dark', { onclick: () => userForm(null, techs, load) }, icon('user-plus', 14), 'Add user')),
-          h('div.list', r.items.map((u) => h('div.list-item', h('div.avatar' + (u.role === 'admin' ? '.red' : ''), initials(u.name)),
+          paged(r.items, (list) => h('div.list', list.map((u) => h('div.list-item', avatar(u, u.role === 'admin' ? '.red' : ''),
             h('div.grow', h('div.t.truncate', u.name, mine(u) && h('span.muted', ' (you)')), h('div.s.truncate', `${u.username} · ${u.credentialType === 'pin' ? 'PIN' : 'Password'} · ${u.lastLoginAt ? `signed in ${ago(u.lastLoginAt)}` : 'never signed in'}`)),
             u.locked && badge('Locked', 'red', true), u.active === 'no' && badge('Disabled', 'muted', true), badge(u.role, u.role === 'admin' ? 'accent' : 'slate', true),
-            h('button.btn.ghost.sm.icon-only', { 'aria-label': `Edit ${u.name}`, onclick: () => userForm(u, techs, load) }, icon('pencil', 15))))));
+            h('button.btn.ghost.sm.icon-only', { 'aria-label': `Change photo for ${u.name}`, onclick: () => photoDialog(u, load) }, icon('camera', 15)),
+            h('button.btn.ghost.sm.icon-only', { 'aria-label': `Edit ${u.name}`, onclick: () => userForm(u, techs, load) }, icon('pencil', 15))))), 8));
       } catch (e) { box.replaceChildren(empty('circle-alert', 'Could not load users', e.message)); }
     }
     load();
