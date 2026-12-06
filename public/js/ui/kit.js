@@ -53,7 +53,7 @@ export function kpiStrip(items, cls = '') {
     });
     apply(k.value);
     void mount;
-    return h('div.kpi', h('div.k-label', k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot));
+    return h('div.kpi', { 'data-tone': k.tone || '' }, h('div.k-label', k.icon && h('span.k-ico', icon(k.icon, 16)), k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot));
   }));
 }
 

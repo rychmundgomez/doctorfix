@@ -87,13 +87,13 @@ test('workflow: collection is blocked while a balance is owed, history is record
   ok(await call('orders.updateStatus', { id: order.id, status: 'Ready for Collection' }));
   assert.equal(fake.state.sms.length, before + 1);
   assert.match(fake.state.sms.at(-1).message, /ready for collection/);
-  ok(await call('orders.updateStatus', { id: order.id, status: 'Quality Check' }));
+  ok(await call('orders.updateStatus', { id: order.id, status: 'In Progress' }));
   ok(await call('orders.updateStatus', { id: order.id, status: 'Ready for Collection' }));
   assert.equal(fake.state.sms.length, before + 1, 'no duplicate SMS when the same status is reached again');
   ok(await call('orders.updateStatus', { id: order.id, status: 'Collected' }));
   const g = await call('orders.get', { id: order.id });
   assert.ok(g.data.order.warrantyExpiry);
-  assert.deepEqual(g.data.history.map((h) => h.toStatus), ['Received', 'In Progress', 'Ready for Collection', 'Quality Check', 'Ready for Collection', 'Collected']);
+  assert.deepEqual(g.data.history.map((h) => h.toStatus), ['Received', 'In Progress', 'Ready for Collection', 'In Progress', 'Ready for Collection', 'Collected']);
 });
 
 test('SMS failure does not undo the business action; failed message can be retried', async () => {

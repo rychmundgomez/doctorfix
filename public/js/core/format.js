@@ -22,10 +22,7 @@ export function ago(iso) {
 }
 export const initials = (n = '') => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') || '?';
 export const phoneFmt = (p = '') => { const d = String(p).replace(/\D/g, ''); return d.length === 12 && d.startsWith('233') ? `0${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : p; };
-export const STATUS_TONE = {
-  Received: 'blue', 'Awaiting Diagnosis': 'blue', 'Awaiting Customer Approval': 'amber', Approved: 'violet', 'Awaiting Parts': 'amber',
-  'In Progress': 'violet', 'Quality Check': 'violet', 'Ready for Collection': 'green', Collected: 'muted', Cancelled: 'muted',
-};
+export const STATUS_TONE = { Received: 'blue', 'In Progress': 'violet', 'Ready for Collection': 'green', Collected: 'muted', Cancelled: 'muted' };
 export const PAY_TONE = { Unpaid: 'red', 'Partially Paid': 'amber', 'Fully Paid': 'green', Refunded: 'muted' };
 export const csvEscape = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function downloadCsv(name, rows) {

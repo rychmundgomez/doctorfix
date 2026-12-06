@@ -6,7 +6,7 @@ import { money, dateShort, ago, today, downloadCsv, dateOnly } from '../core/for
 import { pageHead, region, statusBadge, payBadge, table, cell, pager, searchInput, select, empty } from '../ui/kit.js';
 import { query, go } from '../main.js';
 
-const FILTERS = ['Active', 'Received', 'Awaiting Diagnosis', 'Awaiting Customer Approval', 'In Progress', 'Awaiting Parts', 'Quality Check', 'Ready for Collection', 'Collected', 'Cancelled', 'All'];
+const FILTERS = ['Active', 'Received', 'In Progress', 'Ready for Collection', 'Collected', 'Cancelled', 'All'];
 
 export default async function ({ user }) {
   const tech = user.role === 'technician';
@@ -15,7 +15,7 @@ export default async function ({ user }) {
   const filters = h('div.filters', { role: 'group', 'aria-label': 'Status filter' });
   const list = h('div.card');
   let counts = {};
-  const paintFilters = () => filters.replaceChildren(...(tech ? ['Active', 'Ready for Collection', 'Collected', 'All'] : FILTERS).map((f) => h('button.pill-btn', { 'aria-pressed': String(st.status === f), onclick: () => { st.status = f; st.page = 1; load(); } }, f === 'Active' ? 'Active' : f, counts[f] != null && h('span.n', counts[f]))));
+  const paintFilters = () => filters.replaceChildren(...(tech ? ['Active', 'In Progress', 'Ready for Collection', 'Collected'] : FILTERS).map((f) => h('button.pill-btn', { 'aria-pressed': String(st.status === f), onclick: () => { st.status = f; st.page = 1; load(); } }, f === 'Active' ? 'Active' : f, counts[f] != null && h('span.n', counts[f]))));
   async function load() {
     paintFilters();
     list.replaceChildren(h('div.list', Array.from({ length: 7 }, () => h('div.list-item', h('div.sk', { style: 'flex:1;height:16px' })))));
