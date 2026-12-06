@@ -7,6 +7,7 @@ import { state, can } from './core/state.js';
 import { initials } from './core/format.js';
 import { toast, menu, modal } from './ui/overlay.js';
 import { avatar, photoDialog } from './ui/photo.js';
+import { initFx } from './ui/fx.js';
 import { openSearch } from './ui/search.js';
 import { secretInput } from './ui/secret.js';
 
@@ -76,9 +77,8 @@ async function render() {
     const mod = await route.load();
     const node = await mod.default({ params, query: query(), user: state.user });
     if (mine !== seq) return;
-    view.replaceChildren(h('div.page', node));
-    countUp(view);
-    window.scrollTo(0, 0);
+    const swap = () => { view.replaceChildren(h('div.page', node)); window.scrollTo(0, 0); };
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) await document.startViewTransition(swap).updateCallbackDone.catch(() => {}); else swap();
     $('#main-content').focus({ preventScroll: true });
   } catch (e) {
     if (mine !== seq) return;
@@ -210,6 +210,7 @@ document.addEventListener('pointerdown', (e) => {
   b.append(rip); setTimeout(() => rip.remove(), 600);
 });
 initDatePickers();
+initFx();
 window.addEventListener('hashchange', render);
 // iOS keeps the old layout viewport after a rotation; re-assert the viewport and publish the real height.
 {
