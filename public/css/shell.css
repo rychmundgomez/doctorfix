@@ -104,3 +104,21 @@
   .toolbar > .row > * { min-width: 0; width: 100%; }
   .toolbar > .row > .muted { width: auto; }
 }
+
+/* logo placement: clean tile, no stray outline, collapsed rail keeps the tile with the toggle underneath */
+.brand .brand-tile { width: 44px; height: 44px; border-radius: 14px; box-shadow: none; }
+.brand .brand-tile img { height: 30px; width: auto; }
+.brand:focus { outline: none; }
+.brand:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 3px; border-radius: 14px; }
+@media (min-width: 901px) {
+  .sidebar { padding-top: 18px; }
+  .sidebar .brand-row { padding: 0 2px 14px; margin-bottom: 6px; }
+  .app.collapsed .brand-row { gap: 10px; align-items: center; }
+  .app.collapsed .brand-row .brand { display: flex; justify-content: center; width: 44px; }
+  .app.collapsed .brand-text { display: none; }
+  .app.collapsed .collapse-top { width: 44px; height: 34px; }
+  .app.collapsed .nav a { justify-content: center; }
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .app .brand-row .brand { width: 44px; margin: 0 auto; }
+}
