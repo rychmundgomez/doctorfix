@@ -454,3 +454,9 @@ html.vp-fix .login-col { margin: auto; }
 /* frosted header: content scrolling underneath is blurred, not fighting the buttons */
 .topbar, .app .topbar { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 62%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 60%, transparent); }
 @supports not (backdrop-filter: blur(1px)) { .topbar, .app .topbar { background: var(--bg); } }
+
+/* technicians list */
+.tech-stats { display: flex; gap: 14px; color: var(--text-3); font-size: var(--fs-sm); white-space: nowrap; }
+.tech-stats b { color: var(--text); }
+.tech-rev { min-width: 110px; text-align: right; font-weight: 600; }
+@media (max-width: 640px) { .tech-stats { display: none; } .tech-rev { min-width: 0; font-size: var(--fs-sm); } }
