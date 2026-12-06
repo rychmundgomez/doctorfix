@@ -43,7 +43,7 @@ export function kpiStrip(items, cls = '') {
     const v = h('div.k-value.num');
     if (k.format === 'money') v.append(h('small', 'GH₵'), money(k.value).replace('GH₵', '').trim());
     else v.textContent = num(k.value);
-    return h('div.kpi', h('div.k-label', k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot));
+    return h('div.kpi', h('div.k-label', k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot), k.spark && h('div.k-spark', k.spark));
   }));
 }
 

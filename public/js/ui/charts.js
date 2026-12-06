@@ -53,10 +53,10 @@ export function lineChart(data, { height = 240, fmt = moneyShort, label = (k) =>
 export function barChart(data, { height = 200, color = 'var(--text)', tipFmt = num, label = (k) => (k.length === 7 ? k : dateShort(k)) } = {}) {
   const W = 760, H = height, m = { t: 10, r: 8, b: 26, l: 34 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
-  const max = niceMax(Math.max(...data.map((d) => d.value), 0));
+  const max = Math.max(2, niceMax(Math.max(...data.map((d) => d.value), 0)));
   const bw = Math.max(2, Math.min(28, iw / data.length - 4));
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Bar chart' });
-  for (let i = 0; i <= 3; i++) { const v = (max / 3) * i, yy = m.t + ih - (v / max) * ih; svg.append(el('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: yy, y2: yy })); const t = el('text', { class: 'axis', x: m.l - 8, y: yy + 4, 'text-anchor': 'end' }); t.textContent = Math.round(v); svg.append(t); }
+  for (let i = 0; i <= 2; i++) { const v = (max / 2) * i, yy = m.t + ih - (v / max) * ih; svg.append(el('line', { class: 'grid-line', x1: m.l, x2: W - m.r, y1: yy, y2: yy })); const t = el('text', { class: 'axis', x: m.l - 8, y: yy + 4, 'text-anchor': 'end' }); t.textContent = Math.round(v); svg.append(t); }
   const step = Math.max(1, Math.ceil(data.length / 8));
   const tip = h('div.tip', { style: 'display:none' });
   data.forEach((d, i) => {
@@ -77,15 +77,25 @@ export function hbars(rows, { fmt = money, color } = {}) {
 }
 
 // Donut. rows: [{label, value, color}]
-export function donut(rows, { size = 150, center } = {}) {
+export function donut(rows, { size = 150, center, fmt = (v) => v } = {}) {
   const total = rows.reduce((s, r) => s + r.value, 0);
   const R = 52, C = 2 * Math.PI * R;
   const svg = el('svg', { viewBox: '0 0 140 140', width: size, height: size, role: 'img', 'aria-label': 'Breakdown' });
   svg.append(el('circle', { cx: 70, cy: 70, r: R, fill: 'none', stroke: 'var(--surface-3)', 'stroke-width': 16 }));
   let off = 0;
   if (total > 0) rows.forEach((r) => { const len = (r.value / total) * C; svg.append(el('circle', { cx: 70, cy: 70, r: R, fill: 'none', stroke: r.color, 'stroke-width': 16, 'stroke-dasharray': `${Math.max(0, len - 2)} ${C}`, 'stroke-dashoffset': -off, transform: 'rotate(-90 70 70)' })); off += len; });
-  const c = el('text', { x: 70, y: 70, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: 'font-size:22px;font-weight:600;fill:var(--text);font-family:var(--font)' }); c.textContent = center ?? total; svg.append(c);
+  const c = el('text', { x: 70, y: 70, 'text-anchor': 'middle', 'dominant-baseline': 'central', style: `font-size:${String(center ?? total).length > 5 ? 14 : 22}px;font-weight:600;fill:var(--text);font-family:var(--font)` }); c.textContent = center ?? total; svg.append(c);
   return h('div.row', { style: 'gap:20px;align-items:center;flex-wrap:wrap' }, svg,
-    h('div.stack-sm', { style: 'gap:8px;min-width:0;flex:1' }, rows.map((r) => h('div.row', { style: 'gap:8px;font-size:13px' }, h('i', { style: `width:8px;height:8px;border-radius:2px;background:${r.color};flex:none` }), h('span.truncate', { style: 'flex:1' }, r.label), h('span.num.muted', r.value)))));
+    h('div.stack-sm', { style: 'gap:8px;min-width:0;flex:1' }, rows.map((r) => h('div.row', { style: 'gap:8px;font-size:13px' }, h('i', { style: `width:8px;height:8px;border-radius:2px;background:${r.color};flex:none` }), h('span.truncate', { style: 'flex:1' }, r.label), h('span.num.muted', fmt(r.value))))));
+}
+// Tiny trend line for a KPI cell
+export function sparkline(values, { width = 200, height = 44, color = 'var(--brand-strong)' } = {}) {
+  const max = Math.max(...values, 1), n = values.length;
+  if (n < 2) return null;
+  const pts = values.map((v, i) => [(i / (n - 1)) * (width - 2) + 1, height - 3 - (v / max) * (height - 6)]);
+  const d = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
+  const svg = el('svg', { viewBox: `0 0 ${width} ${height}`, width, height, 'aria-hidden': 'true', class: 'spark' });
+  svg.append(el('path', { d: `${d} L${width - 1},${height} L1,${height} Z`, fill: color, 'fill-opacity': 0.1 }), el('path', { d, fill: 'none', stroke: color, 'stroke-width': 1.75, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  return svg;
 }
 void darkAware; void palette; void PALETTE;
