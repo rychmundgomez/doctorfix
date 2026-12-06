@@ -83,3 +83,101 @@ button, a, .nav a, .tabbar a, .seg button, .tabs button { -webkit-user-select: n
 .nav a span.label { color: inherit; font-size: inherit; font-weight: inherit; }
 .nav a[aria-current='page'] .icon { color: #7fd8ae; }
 @media (max-width: 900px) { .btn.menu-btn, .menu-btn { display: none !important; } }
+
+/* ================= Combined design system =================
+   Swiss: type + 8px grid · Bento: dashboard · Material: states, ripple, FAB, sheets · Glass: overlays only
+   Motion: spring + draw-in · Data-driven: labelled, compared numbers · Task-based: stepper + next-step bar */
+:root { --spring: cubic-bezier(0.34, 1.4, 0.64, 1); --ease-out: cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* Swiss: strict hierarchy, small-caps labels, tabular figures */
+h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.1; }
+.page-head { padding-bottom: var(--s4); margin-bottom: var(--s6); border-bottom: 1px solid var(--border-strong); align-items: flex-end; }
+.page-head .lead, .page-head p { color: var(--text-2); margin-top: 6px; font-size: var(--fs-sm); }
+.kpi .k-label, .card-head h2, th, .nav-group { text-transform: uppercase; letter-spacing: 0.07em; font-size: 11.5px; font-weight: 650; }
+.card-head h2 { color: var(--text-2); }
+.kpi .k-label { opacity: 0.85; }
+.k-value, td.num, .num { font-variant-numeric: tabular-nums; }
+.k-value { font-weight: 700; letter-spacing: -0.035em; }
+th { color: var(--text-3); }
+@media (max-width: 560px) { h1 { font-size: 24px; } }
+
+/* Bento: dashboard tiles of different sizes on a 12-column grid */
+@media (min-width: 1101px) {
+  .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s4); align-items: stretch; }
+  .bento > .kpis, .bento > .grid { display: contents; }
+  .bento .kpi.t-hero { grid-column: span 6; grid-row: span 2; justify-content: space-between; padding: var(--s8); }
+  .bento .kpi.t-hero .k-value { font-size: clamp(36px, 7cqi, 56px); }
+  .bento .kpi.t-hero .spark { max-width: none; width: 100%; height: 110px; }
+  .bento .kpi:not(.t-hero) { grid-column: span 3; }
+  .bento .kpi:not(.t-hero):nth-of-type(4) { grid-column: span 6; }
+  .bento > .grid:nth-of-type(2) > .card:first-child { grid-column: span 8; }
+  .bento > .grid:nth-of-type(2) > .card:last-child { grid-column: span 4; }
+  .bento > .grid:nth-of-type(3) > .card:first-child { grid-column: span 7; }
+  .bento > .grid:nth-of-type(3) > .card:last-child { grid-column: span 5; }
+  .bento > .grid:nth-of-type(4) > .card { grid-column: span 7; }
+  .bento > .grid:nth-of-type(4) > .stack { grid-column: span 5; }
+}
+@media (max-width: 1100px) { .bento { display: grid; gap: var(--s4); } .bento > .kpis .kpi.t-hero { grid-column: 1 / -1; } }
+
+/* Material: state layers, ripple, elevation, FAB, bottom sheets */
+.btn, .tabbar a, .tabbar button, .fab { position: relative; overflow: hidden; }
+.ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: 0.22; transform: scale(0); animation: ripple 560ms var(--ease-out) forwards; pointer-events: none; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+.btn { transition: background var(--t-fast), box-shadow var(--t-base), transform var(--t-fast) var(--spring); }
+.btn:active { transform: scale(0.97); }
+.btn.primary, .btn.dark { box-shadow: 0 1px 2px rgba(13, 59, 45, 0.25), 0 4px 10px rgba(13, 59, 45, 0.2); }
+.btn.primary:hover, .btn.dark:hover { box-shadow: 0 2px 4px rgba(13, 59, 45, 0.3), 0 8px 16px rgba(13, 59, 45, 0.25); }
+.list-item.click { transition: background var(--t-fast); } .list-item.click:hover { background: var(--overlay-hover); } .list-item.click:active { background: var(--overlay-pressed); }
+.fab { display: none; }
+@media (max-width: 900px) {
+  .topbar .btn.primary { display: none; }
+  .fab { display: grid; place-items: center; position: fixed; right: 18px; bottom: calc(86px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 18px; background: var(--brand); color: var(--on-brand); z-index: 44; box-shadow: 0 4px 6px rgba(13, 59, 45, 0.25), 0 12px 24px rgba(13, 59, 45, 0.35); animation: fab-in 400ms var(--spring) both 250ms; transition: transform var(--t-fast) var(--spring); }
+  .fab:active { transform: scale(0.92); }
+  .modal { animation: sheet-up 340ms var(--ease-out) both; padding-bottom: env(safe-area-inset-bottom); }
+  .toasts { left: 12px; right: 12px; bottom: calc(86px + env(safe-area-inset-bottom)); width: auto; }
+}
+@keyframes fab-in { from { transform: scale(0) rotate(-45deg); } to { transform: none; } }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+
+/* Glass: overlays only */
+.overlay { background: color-mix(in srgb, var(--scrim) 70%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.modal, .drawer, .palette, .menu, .popover { background: color-mix(in srgb, var(--surface) 90%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(22px); backdrop-filter: saturate(1.6) blur(22px); border: 1px solid color-mix(in srgb, var(--surface) 60%, var(--border-strong)); }
+.modal { animation-name: pop-in; animation-duration: 260ms; animation-timing-function: var(--spring); animation-fill-mode: both; }
+@keyframes pop-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
+@media (max-width: 900px) { .modal { animation-name: sheet-up; animation-timing-function: var(--ease-out); } }
+.toast { animation: toast-in 320ms var(--spring) both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.95); } to { opacity: 1; transform: none; } }
+
+/* Motion: staggered tiles, chart draw-in, bar growth */
+.bento > *, .bento > .kpis > .kpi, .bento > .grid > * { animation: page-in 420ms var(--ease-out) both; }
+.bento > .kpis > .kpi:nth-child(2) { animation-delay: 60ms; } .bento > .kpis > .kpi:nth-child(3) { animation-delay: 120ms; } .bento > .kpis > .kpi:nth-child(4) { animation-delay: 180ms; }
+.bento > .grid:nth-of-type(2) { animation-delay: 220ms; } .bento > .grid:nth-of-type(3) { animation-delay: 300ms; } .bento > .grid:nth-of-type(4) { animation-delay: 380ms; }
+path.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1000ms var(--ease-out) 150ms forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+rect.grow { transform-box: fill-box; transform-origin: bottom; animation: grow 700ms var(--ease-out) both; }
+@keyframes grow { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; transition-duration: 0.01ms !important; } path.draw { stroke-dashoffset: 0; } }
+
+/* Task-based UX: order workflow stepper and next-step bar */
+.stepper-card { padding: var(--s5) var(--s6); }
+.stepper { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
+.stepper li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--text-3); }
+.stepper li::before { content: ''; position: absolute; top: 15px; right: 50%; width: 100%; height: 2px; background: var(--border-strong); z-index: 0; }
+.stepper li:first-child::before { display: none; }
+.stepper li.done::before, .stepper li.cur::before { background: var(--brand); }
+.stepper .dot { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 2px solid var(--border-strong); font-size: 13px; }
+.stepper li.done .dot { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.stepper li.cur .dot { border-color: var(--brand); color: var(--brand-strong); box-shadow: 0 0 0 5px var(--brand-soft); animation: pulse 2s ease-in-out infinite; }
+.stepper li.cur, .stepper li.done { color: var(--text); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--brand-soft) 50%, transparent); } }
+.task-bar { display: none; }
+@media (max-width: 900px) {
+  .task-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 43; padding: 10px 10px 10px 16px; border-radius: var(--r-xl); background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); border: 1px solid var(--border); box-shadow: var(--shadow-high); animation: sheet-up 360ms var(--ease-out) both; }
+  .task-text small { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); font-weight: 600; }
+  .task-text b { font-size: var(--fs-md); }
+  .task-bar .btn { min-height: 46px; padding: 0 var(--s5); }
+  body:has(.task-bar) .fab { display: none; }
+  body:has(.task-bar) .page-head .actions .btn.primary { display: none; }
+}
+/* an animation that keeps its end state would trap position:fixed children (task bar) inside the page; release it when done */
+.page > *, .bento > *, .bento > .kpis > .kpi, .bento > .grid > * { animation-fill-mode: backwards; }

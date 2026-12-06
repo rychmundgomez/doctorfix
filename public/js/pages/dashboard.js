@@ -33,7 +33,7 @@ function view(o, a, range) {
   const k = o.kpis;
   const label = { today: 'today', week: 'this week', month: 'this month', year: 'this year' }[o.range.range] || '';
   const list = (items, render, emptyNode) => (items.length ? h('div.list', items.slice(0, 5).map(render)) : emptyNode);
-  return [
+  return [h('div.bento',
     kpiStrip([
       { label: `Money in ${label}`, tone: 'hero', spark: sparkline(a.revenue.map((x) => x.value), { color: 'currentColor' }), value: k.collected, format: 'money', delta: k.collectedChange, foot: k.collectedChange == null ? '' : 'vs previous period' },
       { label: 'Still owed', tone: 'vanilla', value: k.outstanding, format: 'money', foot: `${k.outstandingCount} order${k.outstandingCount === 1 ? '' : 's'}` },
@@ -44,7 +44,7 @@ function view(o, a, range) {
       h('div.card', h('div.card-head', h('h2', range === 'today' ? 'Money in, last 7 days' : 'Money in'), h('span.meta', `${dateShort(a.revenue[0]?.key || o.range.from)} – ${dateShort(a.revenue.at(-1)?.key || o.range.to)}`)), h('div.card-body', lineChart(a.revenue, { height: 260 }))),
       h('div.card', h('div.card-head', h('h2', 'Repairs by status')), h('div.card-body', a.statusDistribution.length ? donut(a.statusDistribution.map((x) => ({ label: x.status, value: x.count, color: STATUS_COLOUR[x.status] || 'var(--c6)' })), { size: 150 }) : empty('clipboard-list', 'No repairs yet')))),
     h('div.grid.main-side',
-      h('div.card', h('div.card-head', h('h2', 'Orders received'), h('span.meta', `${a.volume.reduce((s, x) => s + x.value, 0)} in this period`)), h('div.card-body', barChart(a.volume, { height: 220, color: 'var(--c0)', tipFmt: (n) => `${n} order${n === 1 ? '' : 's'}` }))),
+      h('div.card', h('div.card-head', h('h2', 'Orders received'), h('span.meta', (() => { const t = a.volume.reduce((s, x) => s + x.value, 0), top = a.volume.reduce((m, x) => (x.value > m.value ? x : m), { value: 0 }); return top.value ? `${t} in period · busiest ${dateShort(top.key)} (${top.value})` : `${t} in this period`; })())), h('div.card-body', barChart(a.volume, { height: 220, color: 'var(--c0)', tipFmt: (n) => `${n} order${n === 1 ? '' : 's'}` }))),
       h('div.card', h('div.card-head', h('h2', 'Payment methods')), h('div.card-body', a.paymentBreakdown.some((x) => x.total > 0) ? donut(a.paymentBreakdown.filter((x) => x.total > 0).map((x, i) => ({ label: x.method, value: x.total, color: METHOD_COLOUR[i % 6] })), { size: 150, center: moneyShort(a.paymentBreakdown.reduce((s, x) => s + x.total, 0)), fmt: moneyShort }) : empty('banknote', 'No payments in this period')))),
     h('div.grid.main-side',
       h('div.card', h('div.card-head', h('h2', 'Recent orders'), h('a.btn.ghost.sm', { href: '#/orders' }, 'All orders', icon('arrow-right', 14))),
@@ -54,5 +54,5 @@ function view(o, a, range) {
         list(o.readyForCollection, (x) => h('a.list-item.click', { href: `#/orders/${x.id}` }, h('div.grow', h('div.t.truncate', x.device), h('div.s.truncate', x.customer)), x.balance > 0 ? h('span.num', { style: 'font-weight:600' }, money(x.balance)) : badge('Paid', 'green', true)), empty('check', 'Nothing waiting'))),
       h('div.card', h('div.card-head', h('h2', 'Running late'), o.attention.length ? badge(String(o.attention.length), 'red', true) : null),
         list(o.attention, (x) => h('a.list-item.click', { href: `#/orders/${x.id}` }, h('div.grow', h('div.t.truncate', `${x.device}`), h('div.s.truncate', `${x.customer} · ${x.reason}`)), badge('Late', 'red', true)), empty('circle-check', 'All on time'))))),
-  ];
+  )];
 }

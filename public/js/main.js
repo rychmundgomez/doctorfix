@@ -74,12 +74,24 @@ async function render() {
     const node = await mod.default({ params, query: query(), user: state.user });
     if (mine !== seq) return;
     view.replaceChildren(h('div.page', node));
+    countUp(view);
     window.scrollTo(0, 0);
     $('#main-content').focus({ preventScroll: true });
   } catch (e) {
     if (mine !== seq) return;
     view.replaceChildren(h('div.page', h('div.empty', h('div.ico', icon('circle-alert', 22)), h('b', 'Could not open this page'), h('p', e.message || 'Something went wrong.'), h('button.btn', { onclick: render }, 'Try again'))));
   }
+}
+
+function countUp(root) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  root.querySelectorAll('.k-value.num').forEach((el) => {
+    const node = [...el.childNodes].reverse().find((n) => n.nodeType === 3 && /\d/.test(n.textContent)); if (!node) return;
+    const txt = node.textContent, target = parseFloat(txt.replace(/,/g, '')); if (!isFinite(target) || target === 0) return;
+    const dec = (txt.split('.')[1] || '').length, t0 = performance.now(), dur = 700;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); node.textContent = (target * e).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }); if (k < 1) requestAnimationFrame(step); else node.textContent = txt; };
+    requestAnimationFrame(step);
+  });
 }
 
 function buildShell() {
@@ -114,6 +126,7 @@ function buildShell() {
         can('customers.view') || can('orders.view') ? h('button.search-trigger', { 'aria-label': 'Search', onclick: openSearch }, icon('search', 16), h('span', 'Search orders, customers…'), h('kbd', navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K')) : null,
         h('button.btn.ghost.icon-only', { 'aria-label': 'Toggle dark mode', title: 'Toggle dark mode', onclick: () => { setTheme(isDark() ? 'light' : 'dark'); render(); } }, icon('moon', 18)),
         can('orders.write') ? h('a.btn.primary', { href: '#/orders/new' }, icon('plus', 16), h('span', 'New order')) : null),
+      can('orders.write') ? h('a.fab', { href: '#/orders/new', 'aria-label': 'New order' }, icon('plus', 24)) : null,
       (view = h('main', { id: 'main-content', tabindex: '-1', style: 'outline:none' })),
       tabEl));
   shell = app;
@@ -173,6 +186,14 @@ async function boot() {
   render();
 }
 
+// Material ripple on buttons; KPI count-up
+document.addEventListener('pointerdown', (e) => {
+  const b = e.target.closest?.('.btn, .tabbar a, .tabbar button, .fab');
+  if (!b || b.disabled) return;
+  const r = b.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2;
+  const rip = h('span.ripple', { style: `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px` });
+  b.append(rip); setTimeout(() => rip.remove(), 600);
+});
 window.addEventListener('hashchange', render);
 window.addEventListener('df:signedout', () => showLogin('Your session has expired. Please sign in again.'));
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && state.user) { e.preventDefault(); openSearch(); } });
