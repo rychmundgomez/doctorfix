@@ -26,5 +26,5 @@ export default async function () {
     } catch (e) { body.replaceChildren(empty('circle-alert', 'Could not load technicians', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
   }
   load();
-  return h('div.stack', pageHead('Technicians', 'Workload and performance, from real orders', seg, can('technicians.write') && h('button.btn.primary', { onclick: () => form(null, load) }, icon('plus', 16), 'Add technician')), body);
+  return h('div.stack', pageHead('Technicians', null, seg, can('technicians.write') && h('button.btn.primary', { onclick: () => form(null, load) }, icon('plus', 16), 'Add technician')), body);
 }

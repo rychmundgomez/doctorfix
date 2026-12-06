@@ -60,6 +60,6 @@ export default async function () {
   }
   load();
   void barChart;
-  return h('div.stack', pageHead('Reports', 'Pick a period, then export or print', h('button.btn', { onclick: () => exportRows ? downloadCsv(`${st.tab}-report-${today()}.csv`, exportRows) : null }, icon('download', 16), 'Export CSV'), h('button.btn', { onclick: () => window.print() }, icon('printer', 16), 'Print')),
+  return h('div.stack', pageHead('Reports', null, h('button.btn', { onclick: () => exportRows ? downloadCsv(`${st.tab}-report-${today()}.csv`, exportRows) : null }, icon('download', 16), 'Export CSV'), h('button.btn', { onclick: () => window.print() }, icon('printer', 16), 'Print')),
     h('div.row.wrap.between', tabs, h('div.row.wrap', seg, custom)), body);
 }

@@ -46,9 +46,8 @@ export default async function ({ user }) {
     downloadCsv(`orders-${today()}.csv`, [['Order', 'Received', 'Customer', 'Phone', 'Device', 'Service', 'Status', 'Payment', 'Total', 'Paid', 'Balance'], ...r.items.map((o) => [o.ref, o.receivedAt.slice(0, 10), o.customer?.name, o.customer?.phone, o.device, o.repairService, o.status, o.paymentStatus, o.total, o.net, o.balance])]);
   };
   const root = h('div.stack',
-    pageHead(tech ? 'My jobs' : 'Orders', tech ? 'Devices assigned to you' : 'Every repair, from drop-off to collection',
-      !tech && h('button.btn', { onclick: exportCsv }, icon('download', 16), 'Export CSV'),
-      can('orders.write') && h('a.btn.primary', { href: '#/orders/new' }, icon('plus', 16), 'New order')),
+    pageHead(tech ? 'My jobs' : 'Orders', null,
+      !tech && h('button.btn', { onclick: exportCsv }, icon('download', 16), 'Export CSV')),
     h('div', filters,
       h('div.toolbar', searchInput((v) => { st.q = v; st.page = 1; load(); }, 'Search order no., name, phone, device, IMEI'),
         h('div.sp'),

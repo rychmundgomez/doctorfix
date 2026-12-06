@@ -37,7 +37,7 @@ if (process.env.SEED !== '0') {
   }
   for (const [category, description, amount] of [['Rent', 'Shop rent', 800], ['Utilities', 'Electricity', 140], ['Spare Parts', 'Screens from supplier', 650], ['Transportation', 'Delivery of parts', 40]]) await call('expenses.create', { category, description, amount, method: 'Cash' });
   await call('users.create', { name: 'Kofi Boateng', username: 'kofi', role: 'technician', technicianId: t1, password: 'TechPass1234' });
-  await call('users.create', { name: 'Gideon Ofori', username: 'gideon', role: 'manager', password: 'ManagerPass1234' });
+  await call('users.create', { name: 'Gideon Ofori', username: 'gideon', role: 'manager', password: 'Manager123' });
   cookie = '';
 }
 

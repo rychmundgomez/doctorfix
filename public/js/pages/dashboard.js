@@ -1,29 +1,29 @@
-// Dashboard: a friendly header, four numbers, the money chart, and what needs doing.
+// Dashboard: four numbers, the money chart, and what needs doing.
 import { h, icon } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { can } from '../core/state.js';
-import { money, ago, dateShort, dateOnly, today } from '../core/format.js';
+import { money, ago, dateShort } from '../core/format.js';
 import { kpiStrip, statusBadge, empty, badge, skeletonBlock } from '../ui/kit.js';
 import { lineChart } from '../ui/charts.js';
 
 const RANGES = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['year', 'This year']];
 
-export default async function ({ user }) {
+export default async function () {
   const st = { range: 'month' };
   const body = h('div.stack');
   const seg = h('div.seg', { role: 'group', 'aria-label': 'Period' }, RANGES.map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(k === st.range), onclick: () => { st.range = k; [...seg.children].forEach((b, i) => b.setAttribute('aria-pressed', String(RANGES[i][0] === k))); load(); } }, l)));
-  const hour = new Date().getUTCHours();
-  const hello = `${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'}, ${user.name.split(' ')[0]}`;
-  const hero = h('div.hero', h('div', h('h1', hello), h('p', dateOnly(today()))), h('div.row.wrap', seg, can('orders.write') && h('a.btn.light', { href: '#/orders/new' }, icon('plus', 16), 'New order')));
+  const lead = h('p.lead', '');
+  const head = h('div.page-head', h('div', h('h1', 'Dashboard'), lead), h('div.actions', seg));
   async function load() {
-    body.replaceChildren(h('div.kpis', { style: 'height:112px' }), skeletonBlock(300));
+    body.replaceChildren(h('div.sk', { style: 'height:104px;border-radius:8px' }), skeletonBlock(300));
     try {
       const [o, a] = await Promise.all([api('dashboard.overview', st), api('dashboard.analytics', st)]);
+      lead.textContent = `${dateShort(o.range.from)} – ${dateShort(o.range.to)}, compared with the previous period`;
       body.replaceChildren(...view(o, a));
     } catch (e) { body.replaceChildren(empty('circle-alert', 'Could not load the dashboard', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
   }
   load();
-  return h('div.stack', hero, body);
+  return h('div.stack', head, body);
 }
 
 function view(o, a) {
@@ -32,11 +32,11 @@ function view(o, a) {
   const list = (items, render, emptyNode) => (items.length ? h('div.list', items.slice(0, 5).map(render)) : emptyNode);
   return [
     kpiStrip([
-      { label: `Money in ${label}`, icon: 'banknote', tone: 'green', value: k.collected, format: 'money', delta: k.collectedChange },
-      { label: 'Still owed', icon: 'wallet', tone: 'red', value: k.outstanding, format: 'money', foot: `${k.outstandingCount} order${k.outstandingCount === 1 ? '' : 's'}` },
-      { label: 'In the shop', icon: 'wrench', tone: 'violet', value: k.active, foot: `${k.ordersToday} new today` },
-      { label: 'Ready to collect', icon: 'badge-check', tone: 'amber', value: k.awaitingCollection },
-    ]),
+      { label: `Money in ${label}`, value: k.collected, format: 'money', delta: k.collectedChange, foot: k.collectedChange == null ? '' : 'vs previous period' },
+      { label: 'Still owed', value: k.outstanding, format: 'money', foot: `${k.outstandingCount} order${k.outstandingCount === 1 ? '' : 's'}` },
+      { label: 'In the shop', value: k.active, foot: `${k.ordersToday} new today` },
+      { label: 'Ready to collect', value: k.awaitingCollection },
+    ], '.hier'),
     h('div.grid.main-side',
       h('div.card', h('div.card-head', h('h2', 'Money in'), h('span.meta', `${dateShort(o.range.from)} – ${dateShort(o.range.to)}`)), h('div.card-body', lineChart(a.revenue, { height: 240 }))),
       h('div.card', h('div.card-head', h('h2', 'Ready to collect')),

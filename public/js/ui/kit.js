@@ -37,23 +37,13 @@ export function delta(change, invert = false) {
   return h(`span.delta.${flat ? 'flat' : good ? 'up' : 'down'}`, flat ? '0%' : [icon(up ? 'arrow-up-right' : 'arrow-down-right', 13), `${Math.abs(change)}%`]);
 }
 
-// kpis([{label, value, format:'money'|'num', foot: Node|string, delta}])
+// kpis([{label, value, format:'money'|'num', foot: Node|string, delta}]). cls ' hier' makes the first figure larger.
 export function kpiStrip(items, cls = '') {
   return h(`div.kpis${cls}`, items.map((k) => {
     const v = h('div.k-value.num');
-    const fmt = k.format === 'money' ? (n) => [money(n).replace('GH₵', '')] : num;
-    const apply = (x) => { v.textContent = ''; if (k.format === 'money') { v.append(h('small', 'GH₵')); v.append(document.createTextNode(money(x).replace('GH₵', ''))); } else v.textContent = num(x); };
-    void fmt;
-    const mount = { tick: 0 };
-    queueMicrotask(() => {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches || !Number(k.value)) return apply(k.value);
-      const t0 = performance.now(); const to = Number(k.value);
-      const step = (t) => { const p = Math.min(1, (t - t0) / 700); apply(k.format === 'money' ? to * (1 - (1 - p) ** 3) : Math.round(to * (1 - (1 - p) ** 3))); if (p < 1) requestAnimationFrame(step); else apply(to); };
-      requestAnimationFrame(step);
-    });
-    apply(k.value);
-    void mount;
-    return h('div.kpi', { 'data-tone': k.tone || '' }, h('div.k-label', k.icon && h('span.k-ico', icon(k.icon, 16)), k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot));
+    if (k.format === 'money') v.append(h('small', 'GH₵'), money(k.value).replace('GH₵', '').trim());
+    else v.textContent = num(k.value);
+    return h('div.kpi', h('div.k-label', k.label), v, h('div.k-foot', k.delta !== undefined && delta(k.delta, k.invert), k.foot));
   }));
 }
 
@@ -94,7 +84,7 @@ export function toggle(name, checked) { return h('label.switch', h('input', { ty
 export function table({ columns, rows, onRow, empty: emptyNode }) {
   if (!rows.length) return emptyNode || empty('inbox', 'Nothing here yet');
   return h('div.table-wrap', h('table.table.stack-m',
-    h('thead', h('tr', columns.map((c) => h('th' + (c.right ? '.right' : ''), c.label)))),
+    h('thead', h('tr', columns.map((c) => h('th' + (c.right ? '.right' : '') + (c.hideMobile ? '.m-hide' : ''), c.label)))),
     h('tbody', rows.map((r) => h('tr' + (onRow ? '.click' : ''), onRow && { tabindex: 0, onclick: () => onRow(r), onkeydown: (e) => { if (e.key === 'Enter') onRow(r); } },
       columns.map((c) => h('td' + (c.right ? '.right' : '') + (c.hideMobile ? '.m-hide' : ''), { 'data-label': c.label }, c.render ? c.render(r) : r[c.key])))))));
 }

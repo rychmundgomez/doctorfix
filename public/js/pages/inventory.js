@@ -56,7 +56,7 @@ export default async function () {
     } catch (e) { card.replaceChildren(empty('circle-alert', 'Could not load inventory', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
   }
   load();
-  return h('div.stack', pageHead('Inventory', 'Spare parts. Every change to stock is recorded with who and why.', can('inventory.manage') && h('button.btn.primary', { onclick: () => partForm(null, cats, load) }, icon('package-plus', 16), 'Add part')), kp,
+  return h('div.stack', pageHead('Inventory', null, can('inventory.manage') && h('button.btn.primary', { onclick: () => partForm(null, cats, load) }, icon('package-plus', 16), 'Add part')), kp,
     h('div', h('div.toolbar', searchInput((v) => { st.q = v; st.page = 1; load(); }, 'Search part, device or supplier'), h('div.sp'), select([['', 'All categories'], ...(state.meta.inventoryCategories || [])], '', { class: 'sm', style: 'width:auto', 'aria-label': 'Category', onchange: (e) => { st.category = e.target.value; st.page = 1; load(); } }), h('button.pill-btn', { 'aria-pressed': 'false', onclick: (e) => { st.lowOnly = !st.lowOnly; e.currentTarget.setAttribute('aria-pressed', String(st.lowOnly)); st.page = 1; load(); } }, icon('triangle-alert', 14), 'Low stock only')), card));
 }
 void num; void textarea;
