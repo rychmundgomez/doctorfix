@@ -306,3 +306,46 @@
 .k-spark { margin-top: var(--s2); opacity: 0.95; }
 .spark { width: 100%; max-width: 220px; height: auto; }
 .chart svg text { font-family: var(--font); }
+
+/* ---- depth: raised surfaces, pressed controls, lift on hover. Shadows and edge highlights only. ---- */
+.card, .kpis { box-shadow: var(--shadow-1), var(--lift); }
+.card { transition: box-shadow var(--t-base) var(--ease), transform var(--t-base) var(--ease); }
+.grid .card:hover { box-shadow: var(--shadow-2), var(--lift); }
+.kpis.hier .kpi:first-child { background: var(--surface); box-shadow: inset 3px 0 0 var(--brand-strong); }
+.btn { box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08), var(--lift); }
+.btn:hover { box-shadow: 0 2px 6px -1px rgba(16, 24, 40, 0.14), var(--lift); transform: translateY(-1px); }
+.btn:active { transform: translateY(0) scale(0.985); box-shadow: var(--inset); }
+.btn.ghost, .btn.ghost:hover { box-shadow: none; transform: none; }
+.btn.primary { box-shadow: 0 1px 2px rgba(120, 0, 0, 0.3), 0 4px 10px -2px rgba(217, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.22) inset; }
+.btn.primary:hover { box-shadow: 0 2px 4px rgba(120, 0, 0, 0.3), 0 8px 16px -3px rgba(217, 0, 0, 0.4), 0 1px 0 rgba(255, 255, 255, 0.22) inset; }
+.btn.primary:active { box-shadow: inset 0 2px 4px rgba(90, 0, 0, 0.45); }
+.btn.dark { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 10px -2px rgba(0, 0, 0, 0.3), 0 1px 0 rgba(255, 255, 255, 0.14) inset; }
+.input, .select, .textarea { box-shadow: var(--inset); }
+.input:focus, .select:focus, .textarea:focus { box-shadow: var(--inset), 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent); }
+.nav a[aria-current='page'] { background: var(--surface); box-shadow: var(--shadow-1), var(--lift), inset 3px 0 0 var(--brand-strong); }
+.sidebar { box-shadow: 1px 0 0 var(--border), 6px 0 24px -12px rgba(16, 24, 40, 0.14); }
+.topbar { box-shadow: 0 1px 0 var(--border), 0 6px 20px -14px rgba(16, 24, 40, 0.2); }
+.seg { box-shadow: var(--inset); }
+.seg button[aria-pressed='true'] { box-shadow: 0 1px 3px rgba(16, 24, 40, 0.18), var(--lift); }
+.pill-btn { box-shadow: var(--shadow-1); }
+.pill-btn[aria-pressed='true'] { box-shadow: var(--inset); }
+.badge { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent); }
+.table th { box-shadow: 0 1px 0 var(--border); }
+.list-item.click:hover, .msg-row:hover, .table tbody tr.click:hover { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--brand-strong); }
+.modal, .palette, .drawer { box-shadow: var(--shadow-3), var(--lift); }
+.menu, .suggest { box-shadow: var(--shadow-2), var(--lift); }
+.avatar { box-shadow: var(--shadow-1), var(--lift); }
+.empty .ico { box-shadow: var(--shadow-1), var(--lift); background: var(--surface); }
+.msg-text { box-shadow: var(--inset); }
+.switch span { box-shadow: var(--inset); }
+.switch span::after { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+/* charts: bars and donuts stand off the card */
+.chart svg rect { filter: drop-shadow(0 2px 2px rgba(16, 24, 40, 0.22)); }
+.chart svg path[stroke] { filter: drop-shadow(0 3px 3px rgba(217, 0, 0, 0.25)); }
+.card-body svg[aria-label='Breakdown'] { filter: drop-shadow(0 6px 8px rgba(16, 24, 40, 0.22)); }
+.hbar .track { box-shadow: var(--inset); }
+.hbar .track i { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+.choice button { box-shadow: var(--shadow-1), var(--lift); }
+.choice button[aria-pressed='true'] { box-shadow: var(--inset), inset 0 0 0 1px var(--text); }
+@media (prefers-reduced-motion: reduce) { .btn:hover { transform: none; } }
+@media print { .card, .kpis, .btn { box-shadow: none; } }
