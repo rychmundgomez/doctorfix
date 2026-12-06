@@ -423,3 +423,12 @@ img, svg, video, canvas { max-width: 100%; }
 .app { min-height: 100vh; min-height: 100dvh; min-height: var(--app-h, 100dvh); width: 100%; }
 .sidebar { height: 100vh; height: 100dvh; height: var(--app-h, 100dvh); }
 @media (min-width: 901px) { #main-content { min-height: calc(var(--app-h, 100dvh) - var(--topbar-h)); } }
+
+/* pinned to the visible width when the browser keeps a stale layout width after rotation */
+html.vp-fix, html.vp-fix body { width: var(--vw); max-width: var(--vw); overflow-x: hidden; }
+html.vp-fix .app { width: var(--vw); }
+html.vp-fix .login { right: auto; width: var(--vw); height: var(--app-h); }
+html.vp-fix .login { grid-template-columns: 1fr; grid-template-rows: minmax(210px, 34%) 1fr; }
+html.vp-fix .login-side > img { height: clamp(110px, 19vh, 170px); }
+html.vp-fix .login-main { background: var(--surface); border-radius: 28px 28px 0 0; margin-top: -26px; position: relative; padding: var(--s6); place-items: stretch center; }
+html.vp-fix .login-col { margin: auto; }

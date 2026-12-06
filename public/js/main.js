@@ -214,7 +214,16 @@ window.addEventListener('hashchange', render);
 // iOS keeps the old layout viewport after a rotation; re-assert the viewport and publish the real height.
 {
   const meta = document.querySelector('meta[name=viewport]'), base = meta?.content;
-  const measure = () => document.documentElement.style.setProperty('--app-h', `${window.innerHeight}px`);
+  const root = document.documentElement;
+  // Some iPad browsers keep the old (landscape) layout width after rotating, so the page runs off the screen.
+  // If the visible width is clearly smaller than the layout width, pin the page to the visible width.
+  const measure = () => {
+    const vv = window.visualViewport, vw = vv ? Math.round(vv.width) : window.innerWidth;
+    root.style.setProperty('--app-h', `${Math.round(vv ? vv.height : window.innerHeight)}px`);
+    const off = vv && vv.scale <= 1.01 && window.innerWidth - vw > 30;
+    root.classList.toggle('vp-fix', !!off);
+    if (off) root.style.setProperty('--vw', `${vw}px`);
+  };
   const refresh = () => {
     measure();
     if (!meta) return;
@@ -223,6 +232,8 @@ window.addEventListener('hashchange', render);
   };
   measure();
   window.addEventListener('resize', measure);
+  window.visualViewport?.addEventListener('resize', measure);
+  [300, 900, 2000].forEach((t) => setTimeout(measure, t));
   window.addEventListener('orientationchange', () => { measure(); setTimeout(refresh, 120); });
   screen.orientation?.addEventListener?.('change', () => setTimeout(refresh, 120));
 }
