@@ -36,7 +36,7 @@ export default async function () {
     } catch (e) { card.replaceChildren(empty('circle-alert', 'Could not load customers', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
   }
   load();
-  return h('div.stack', pageHead('Customers', 'Everyone you have repaired a device for',
+  return h('div.stack', pageHead('Customers', null,
     h('button.btn', { onclick: async () => { const r = await api('customers.list', { page: 1, pageSize: 500 }); downloadCsv(`customers-${today()}.csv`, [['Name', 'Phone', 'Email', 'Orders', 'Total spent', 'Owing'], ...r.items.map((c) => [c.name, c.phone, c.email, c.orderCount, c.totalSpent, c.outstanding])]); } }, icon('download', 16), 'Export CSV'),
     can('customers.write') && h('button.btn.primary', { onclick: () => customerForm(null, (r) => go(`customers/${r.id}`)) }, icon('user-plus', 16), 'Add customer')),
     h('div', h('div.toolbar', searchInput((v) => { st.q = v; st.page = 1; load(); }, 'Search name, phone or email'), h('div.sp'), select([['recent', 'Recent first'], ['name', 'Name A–Z'], ['spent', 'Top spenders'], ['owing', 'Most owing']], st.sort, { class: 'sm', style: 'width:auto;min-width:140px', 'aria-label': 'Sort', onchange: (e) => { st.sort = e.target.value; load(); } })), card));

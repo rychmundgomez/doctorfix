@@ -77,7 +77,7 @@ const ACTIONS = {
   'users.list': ['users.manage', users.list],
   'users.create': ['users.manage', users.create],
   'users.update': ['users.manage', users.update],
-  'auth.changePassword': [null, users.changePassword],
+  'auth.changeCredential': [null, users.changeCredential],
 };
 
 const json = (body, status = 200, headers = {}) =>

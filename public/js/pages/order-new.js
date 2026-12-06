@@ -96,5 +96,5 @@ export default async function () {
     content.querySelectorAll('input:not([type=date])').forEach((el) => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); next.click(); } }));
   }
   draw();
-  return h('div.stack', pageHead('New order', 'Customer, phone details, workmanship. About a minute.'), card);
+  return h('div.stack', pageHead('New order', null), card);
 }

@@ -27,9 +27,7 @@ export function lineChart(data, { height = 240, fmt = moneyShort, label = (k) =>
   const pts = data.map((d, i) => [x(i), y(d.value)]);
   if (pts.length > 1) {
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
-    const gid = `g${Math.random().toString(36).slice(2, 7)}`;
-    svg.append(el('defs', {}, el('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 }, el('stop', { offset: '0', 'stop-color': color, 'stop-opacity': '0.16' }), el('stop', { offset: '1', 'stop-color': color, 'stop-opacity': '0' }))));
-    svg.append(el('path', { d: `${path} L${pts.at(-1)[0]},${m.t + ih} L${pts[0][0]},${m.t + ih} Z`, fill: `url(#${gid})` }));
+    svg.append(el('path', { d: `${path} L${pts.at(-1)[0]},${m.t + ih} L${pts[0][0]},${m.t + ih} Z`, fill: color, 'fill-opacity': 0.08 }));
     svg.append(el('path', { d: path, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
   } else if (pts.length === 1) svg.append(el('circle', { cx: pts[0][0], cy: pts[0][1], r: 4, fill: color }));
   const dot = el('circle', { r: 4.5, fill: 'var(--surface)', stroke: color, 'stroke-width': 2, style: 'display:none' });

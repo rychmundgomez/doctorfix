@@ -23,7 +23,7 @@ export default async function () {
   }
   load();
   const exp = async () => { const r = await api('payments.list', { ...st, page: 1, pageSize: 500 }); downloadCsv(`payments-${today()}.csv`, [['Date', 'Order', 'Customer', 'Type', 'Method', 'Reference', 'Amount', 'Recorded by'], ...r.items.map((p) => [p.createdAt, p.orderRef, p.customerName, p.type, p.method, p.reference, p.amount, p.recordedBy])]); };
-  return h('div.stack', pageHead('Payments', 'The full ledger. Corrections are recorded as refunds, never edited.', h('button.btn', { onclick: exp }, icon('download', 16), 'Export CSV')), kp,
+  return h('div.stack', pageHead('Payments', 'Corrections are recorded as refunds, never edited.', h('button.btn', { onclick: exp }, icon('download', 16), 'Export CSV')), kp,
     h('div', h('div.toolbar', searchInput((v) => { st.q = v; st.page = 1; load(); }, 'Search order, customer or reference'), h('div.sp'),
       select([['', 'All methods'], ...(state.meta.paymentMethods || [])], '', { class: 'sm', style: 'width:auto', 'aria-label': 'Method', onchange: (e) => { st.method = e.target.value; st.page = 1; load(); } }),
       input({ type: 'date', class: 'input sm', style: 'width:auto', 'aria-label': 'From', onchange: (e) => { st.from = e.target.value; st.page = 1; load(); } }), h('span.muted', 'to'), input({ type: 'date', class: 'input sm', style: 'width:auto', 'aria-label': 'To', onchange: (e) => { st.to = e.target.value; st.page = 1; load(); } })), card));

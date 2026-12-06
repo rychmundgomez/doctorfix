@@ -2,8 +2,9 @@
 import { h, icon } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { can, state } from '../core/state.js';
-import { ago } from '../core/format.js';
-import { pageHead, field, input, textarea, select, toggle, badge, empty, table, cell } from '../ui/kit.js';
+import { ago, initials } from '../core/format.js';
+import { pageHead, field, input, textarea, select, toggle, badge, empty, formData } from '../ui/kit.js';
+import { secretInput } from '../ui/secret.js';
 import { modal, toast } from '../ui/overlay.js';
 
 const VARS = '{name} {device} {ref} {balance} {estimate} {amount} {warranty} {shopphone}';
@@ -36,9 +37,12 @@ export default async function () {
     async function load() {
       try {
         const r = await api('users.list');
+        const mine = (u) => u.username === state.user.username;
         box.replaceChildren(h('div.card-head', h('h2', 'Staff accounts'), h('button.btn.sm.dark', { onclick: () => userForm(null, techs, load) }, icon('user-plus', 14), 'Add user')),
-          h('div.list', h('div.list-item', h('div.avatar.red', icon('shield-check', 16)), h('div.grow', h('div.t', r.builtIn.username), h('div.s', 'Built-in administrator · set in Cloudflare environment variables')), badge('admin', 'brand', true)),
-            ...r.items.map((u) => h('div.list-item', h('div.avatar', (u.name || '?')[0]), h('div.grow', h('div.t', u.name), h('div.s', `${u.username} · ${u.lastLoginAt ? `last sign-in ${ago(u.lastLoginAt)}` : 'never signed in'}`)), u.locked && badge('Locked', 'red', true), u.active === 'no' && badge('Disabled', 'muted', true), badge(u.role, u.role === 'admin' ? 'brand' : 'slate', true), h('button.btn.ghost.sm.icon-only', { 'aria-label': 'Edit', onclick: () => userForm(u, techs, load) }, icon('pencil', 15))))));
+          h('div.list', r.items.map((u) => h('div.list-item', h('div.avatar' + (u.role === 'admin' ? '.red' : ''), initials(u.name)),
+            h('div.grow', h('div.t.truncate', u.name, mine(u) && h('span.muted', ' (you)')), h('div.s.truncate', `${u.username} · ${u.credentialType === 'pin' ? 'PIN' : 'Password'} · ${u.lastLoginAt ? `signed in ${ago(u.lastLoginAt)}` : 'never signed in'}`)),
+            u.locked && badge('Locked', 'red', true), u.active === 'no' && badge('Disabled', 'muted', true), badge(u.role, u.role === 'admin' ? 'accent' : 'slate', true),
+            h('button.btn.ghost.sm.icon-only', { 'aria-label': `Edit ${u.name}`, onclick: () => userForm(u, techs, load) }, icon('pencil', 15))))));
       } catch (e) { box.replaceChildren(empty('circle-alert', 'Could not load users', e.message)); }
     }
     load();
@@ -46,15 +50,33 @@ export default async function () {
   }
 
   function userForm(u, techs, done) {
-    const role = select([['manager', 'Manager: orders, customers, payments, reports'], ['technician', 'Technician: assigned jobs only'], ['admin', 'Admin: everything']], u?.role || 'manager', { name: 'role' });
+    const self = u && u.username === state.user.username;
+    const role = select([['manager', 'Manager: orders, customers, payments, reports'], ['technician', 'Technician: assigned jobs only'], ['admin', 'Admin: everything']], u?.role || 'manager', { name: 'role', disabled: self });
     const tech = select([['', 'Choose technician profile'], ...techs.map((t) => [t.id, t.name])], u?.technicianId || '', { name: 'technicianId' });
     const wt = field('Technician profile', tech, { hint: 'Technicians only see jobs assigned to this profile' });
     const sync = () => { wt.hidden = role.value !== 'technician'; }; role.addEventListener('change', sync); sync();
-    const f = h('form', { onsubmit: (e) => e.preventDefault() }, h('div.form-grid', field('Full name', input({ name: 'name', value: u?.name || '' })), field('Username', input({ name: 'username', value: u?.username || '', disabled: !!u, autocapitalize: 'none' })), field('Role', role, { full: true }), wt,
-      field(u ? 'New password' : 'Password', input({ name: 'password', type: 'password', autocomplete: 'new-password' }), { hint: u ? 'Leave empty to keep the current one' : 'At least 10 characters' }),
-      u && h('label.row', { style: 'gap:10px;grid-column:1/-1' }, toggle('active', u.active !== 'no'), 'Account active'), u?.locked && h('label.row', { style: 'gap:10px;grid-column:1/-1' }, toggle('unlock', false), 'Unlock this account')));
-    const err = h('div.error'); f.append(err);
-    modal({ title: u ? 'Edit user' : 'Add user', body: f, footer: (close) => [h('button.btn', { onclick: close }, 'Cancel'), h('button.btn.dark', { onclick: async (e) => { const b = e.currentTarget; b.disabled = true; err.textContent = ''; const data = {}; for (const el of f.querySelectorAll('[name]')) data[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim(); if (!data.password) delete data.password; try { await api(u ? 'users.update' : 'users.create', u ? { id: u.id, ...data } : data); close(); toast('Saved'); done(); } catch (ex) { err.textContent = ex.message; b.disabled = false; } } }, 'Save')] });
+    const sec = secretInput({ type: u?.credentialType || 'password', label: u ? 'Reset' : '', required: !u });
+    const f = h('form', { onsubmit: (e) => e.preventDefault() }, h('div.form-grid', field('Full name', input({ name: 'name', value: u?.name || '', autocomplete: 'name' })), field('Username', input({ name: 'username', value: u?.username || '', disabled: !!u, autocapitalize: 'none' })), field('Role', role, { full: true }), wt, sec,
+      u && !self && h('label.row', { style: 'gap:10px;grid-column:1/-1' }, toggle('active', u.active !== 'no'), 'Account active'), u?.locked && h('label.row', { style: 'gap:10px;grid-column:1/-1' }, toggle('unlock', false), 'Unlock this account')));
+    const err = h('div.error', { role: 'alert' }); f.append(err);
+    const save = async (e) => {
+      const b = e.currentTarget; b.disabled = true; err.textContent = '';
+      const data = formData(f);
+      if (self) { data.role = u.role; data.active = true; }
+      else if (u && data.active === undefined) data.active = true;
+      data.secret = sec.value; data.credentialType = sec.kind;
+      if (!data.secret) { delete data.secret; delete data.credentialType; }
+      if (!u && !data.secret) { err.textContent = 'Set a password or PIN for this user.'; b.disabled = false; return; }
+      try {
+        const r = await api(u ? 'users.update' : 'users.create', u ? { id: u.id, ...data } : data);
+        close(); toast(r.__message || 'Saved');
+        if (r.signOut) { state.user = null; location.reload(); return; }
+        if (self) { location.reload(); return; }
+        done();
+      } catch (ex) { err.textContent = ex.message; b.disabled = false; }
+    };
+    let close = () => {};
+    modal({ title: u ? (self ? 'Edit your account' : 'Edit user') : 'Add user', body: f, footer: (c) => { close = c; return [h('button.btn', { onclick: c }, 'Cancel'), h('button.btn.dark', { onclick: save }, 'Save')]; } });
   }
 
   function draw() {
@@ -67,6 +89,5 @@ export default async function () {
     } else team().then((n) => body.replaceChildren(n));
   }
   draw();
-  return h('div.stack', pageHead('Settings', admin ? 'Business details, customer messages and staff accounts' : 'Read-only: ask an administrator to change these'), tabs, h('div', { style: 'max-width:820px' }, body));
+  return h('div.stack', pageHead('Settings', admin ? null : 'Read-only. Ask an administrator to change these.'), tabs, h('div', { style: 'max-width:820px' }, body));
 }
-void cell; void table;

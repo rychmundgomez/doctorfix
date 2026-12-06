@@ -9,8 +9,9 @@ fake.env.ADMIN_PASSWORD_HASH = await hashPassword('OwnerPass123');
 const { onRequest } = await import('../functions/api/index.js');
 
 let cookie = '';
+let hits = 0; // a fresh client address per call so the login rate limit does not interfere
 async function call(action, data = {}, { as, raw } = {}) {
-  const headers = { 'Content-Type': 'application/json', Origin: 'https://crm.test', ...(as !== undefined ? { Cookie: as } : cookie ? { Cookie: cookie } : {}) };
+  const headers = { 'Content-Type': 'application/json', Origin: 'https://crm.test', 'CF-Connecting-IP': `10.0.${Math.floor(++hits / 250)}.${hits % 250}`, ...(as !== undefined ? { Cookie: as } : cookie ? { Cookie: cookie } : {}) };
   const res = await onRequest({ env: fake.env, request: new Request('https://crm.test/api', { method: 'POST', headers, body: JSON.stringify({ action, data }) }) });
   const set = res.headers.get('Set-Cookie');
   if (set && as === undefined) cookie = set.split(';')[0];
@@ -194,6 +195,54 @@ test('account lockout after repeated failures; validation rejects bad input', as
   assert.equal((await call('expenses.create', { category: 'Rent', description: '=HYPERLINK("x")', amount: 5 })).success, true);
   assert.ok(fake.state.sheets.EXPENSES.rows.some((r) => r[2] === "'=HYPERLINK(\"x\")"), 'formula injection neutralised');
   assert.equal((await call('nope.nothing')).status, 404);
+});
+
+test('accounts: password 8-12 or PIN 4-6, admin edits and resets, staff change their own, built-in admin is editable', async () => {
+  // length rules
+  const base = { username: 'ama', name: 'Ama Mensah', role: 'manager' };
+  assert.equal((await call('users.create', { ...base, password: 'short' })).status, 400);
+  assert.equal((await call('users.create', { ...base, password: 'waytoolongpassword' })).status, 400);
+  assert.equal((await call('users.create', { ...base, credentialType: 'pin', password: '123' })).status, 400);
+  assert.equal((await call('users.create', { ...base, credentialType: 'pin', password: '1234567' })).status, 400);
+  assert.equal((await call('users.create', { ...base, credentialType: 'pin', password: '12ab' })).status, 400);
+  const ama = await call('users.create', { ...base, credentialType: 'pin', secret: '4821' });
+  ok(ama);
+  assert.equal(ama.data.credentialType, 'pin');
+  const inPin = await call('auth.login', { username: 'ama', password: '4821' }, { raw: true, as: '' });
+  assert.equal(inPin.body.success, true);
+  const amaCookie = inPin.set.split(';')[0];
+
+  // admin resets her PIN to a password
+  const reset = await call('users.update', { id: ama.data.id, name: 'Ama Mensah', role: 'manager', active: true, credentialType: 'password', secret: 'Secret2024' });
+  ok(reset);
+  assert.equal((await call('auth.me', {}, { as: amaCookie })).status, 401, 'old session ends when the secret is reset');
+  assert.equal((await call('auth.login', { username: 'ama', password: '4821' }, { as: '' })).status, 401);
+  const inPass = await call('auth.login', { username: 'ama', password: 'Secret2024' }, { raw: true, as: '' });
+  assert.equal(inPass.body.success, true);
+  const c2 = inPass.set.split(';')[0];
+
+  // she switches back to a PIN herself; the current secret is required
+  assert.equal((await call('auth.changeCredential', { current: 'nope', type: 'pin', secret: '9090' }, { as: c2 })).status, 400);
+  assert.equal((await call('auth.changeCredential', { current: 'Secret2024', type: 'pin', secret: '90' }, { as: c2 })).status, 400);
+  ok(await call('auth.changeCredential', { current: 'Secret2024', type: 'pin', secret: '9090' }, { as: c2 }));
+  assert.equal((await call('auth.login', { username: 'ama', password: '9090' }, { as: '' })).status, 200);
+
+  // built-in administrator: rename, then sign in with the same password; reset to a PIN
+  const listed = (await call('users.list')).data.items.find((u) => u.builtIn);
+  assert.ok(listed, 'built-in admin is listed');
+  const renamed = await call('users.update', { id: listed.id, name: 'Ofori Gideon', role: 'admin', active: true });
+  ok(renamed);
+  assert.equal((await call('auth.me')).data.user.name, 'Ofori Gideon', 'current session continues after the first edit');
+  assert.equal((await call('users.list')).data.items.some((u) => u.builtIn), false);
+  assert.equal((await call('users.update', { id: renamed.data.id, name: 'x', role: 'manager', active: true })).status, 400, 'cannot demote yourself');
+  assert.equal((await call('auth.login', { username: 'owner', password: 'OwnerPass123' }, { as: '' })).status, 200);
+  const pinned = await call('users.update', { id: renamed.data.id, name: 'Ofori Gideon', role: 'admin', active: true, credentialType: 'pin', secret: '2468' });
+  ok(pinned);
+  assert.equal(pinned.data.signOut, true);
+  assert.equal((await call('auth.login', { username: 'owner', password: 'OwnerPass123' }, { as: '' })).status, 401);
+  const back = await call('auth.login', { username: 'owner', password: '2468' }, { raw: true, as: '' });
+  assert.equal(back.body.success, true);
+  cookie = back.set.split(';')[0];
 });
 
 test('audit log captured the important actions', async () => {

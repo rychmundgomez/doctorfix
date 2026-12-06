@@ -5,6 +5,7 @@ import { state, can } from './core/state.js';
 import { initials } from './core/format.js';
 import { toast, menu, modal } from './ui/overlay.js';
 import { openSearch } from './ui/search.js';
+import { secretInput } from './ui/secret.js';
 
 const root = document.getElementById('root');
 
@@ -116,7 +117,7 @@ function buildShell() {
 function profileMenu(anchor) {
   menu(anchor, [
     { head: `Signed in as ${state.user.username}` },
-    { label: 'Change password', icon: 'key-round', onClick: changePassword },
+    { label: 'Change password or PIN', icon: 'key-round', onClick: changePassword },
     'hr',
     { label: 'Sign out', icon: 'log-out', onClick: signOut },
   ], { align: 'left' });
@@ -124,31 +125,32 @@ function profileMenu(anchor) {
 async function signOut() { try { await api('auth.logout'); } catch {} state.user = null; showLogin(); }
 
 function changePassword() {
-  const cur = h('input.input', { type: 'password', autocomplete: 'current-password' }), nw = h('input.input', { type: 'password', autocomplete: 'new-password' });
-  const err = h('div.error');
-  modal({ title: 'Change password', sub: 'At least 10 characters. You will be asked to sign in again.',
-    body: h('div.stack-sm', h('div.field', h('label', 'Current password'), cur), h('div.field', h('label', 'New password'), nw), err),
+  const cur = h('input.input', { type: 'password', autocomplete: 'current-password', id: 'cp-cur' });
+  const sec = secretInput({ type: 'password' });
+  const err = h('div.error', { role: 'alert' });
+  modal({ title: 'Change password or PIN', sub: 'You will be asked to sign in again.',
+    body: h('div.stack-sm', h('div.field', h('label', { for: 'cp-cur' }, 'Current password or PIN'), cur), sec, err),
     footer: (close) => [h('button.btn', { onclick: close }, 'Cancel'), h('button.btn.dark', { onclick: async (e) => {
-      e.currentTarget.disabled = true; err.textContent = '';
-      try { await api('auth.changePassword', { currentPassword: cur.value, newPassword: nw.value, current: cur.value, password: nw.value }); close(); toast('Password changed. Please sign in again.'); state.user = null; showLogin(); }
-      catch (ex) { err.textContent = ex.message; e.currentTarget.disabled = false; }
-    } }, 'Update password')],
+      const b = e.currentTarget; b.disabled = true; err.textContent = '';
+      try { const r = await api('auth.changeCredential', { current: cur.value, type: sec.kind, secret: sec.value }); close(); toast(r.__message); state.user = null; showLogin(); }
+      catch (ex) { err.textContent = ex.message; b.disabled = false; }
+    } }, 'Save')],
   });
 }
 
 function showLogin(note) {
   const user = h('input.input', { name: 'username', autocomplete: 'username', autocapitalize: 'none', autofocus: true, 'aria-label': 'Username', placeholder: 'Username' });
-  const pass = h('input.input', { name: 'password', type: 'password', autocomplete: 'current-password', 'aria-label': 'Password', placeholder: 'Password' });
+  const pass = h('input.input', { name: 'password', type: 'password', autocomplete: 'current-password', 'aria-label': 'Password or PIN', placeholder: 'Password or PIN' });
   const err = h('div.err', { role: 'alert' }, note || '');
   const btn = h('button.btn.dark.lg.block', { type: 'submit' }, 'Sign in');
-  const eye = h('button.btn.ghost.icon-only.sm', { type: 'button', 'aria-label': 'Show password', style: 'position:absolute;right:5px;top:5px', onclick: () => { const s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eye-off' : 'eye', 16)); } }, icon('eye', 16));
+  const eye = h('button.btn.ghost.icon-only.sm', { type: 'button', 'aria-label': 'Show password or PIN', style: 'position:absolute;right:5px;top:5px', onclick: () => { const s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eye-off' : 'eye', 16)); } }, icon('eye', 16));
   document.title = 'Sign in · DoctorFix';
   mount(root, h('div.login',
     h('div.login-main', h('div.login-col',
       h('div.login-art', h('img', { src: isDark() ? '/assets/brand/logo-reversed.png' : '/assets/brand/logo-primary.png', alt: 'DoctorFix Instant Phone Repairs' })),
       h('form', { onsubmit: async (e) => {
         e.preventDefault();
-        if (!user.value.trim() || !pass.value) { err.textContent = 'Enter your username and password.'; return; }
+        if (!user.value.trim() || !pass.value) { err.textContent = 'Enter your username and password or PIN.'; return; }
         btn.disabled = true; btn.textContent = 'Signing in…'; err.textContent = '';
         try { const r = await api('auth.login', { username: user.value.trim(), password: pass.value }); state.user = r.user; await boot(); }
         catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = 'Sign in'; pass.value = ''; pass.focus(); }

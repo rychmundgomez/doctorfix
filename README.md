@@ -39,6 +39,7 @@ npm run dev       # real wrangler dev server, needs .dev.vars
 ## Design notes and assumptions
 - Google Sheets has no transactions, so: payments, stock movements, status history, SMS and activity logs are append-only; orders use a version check (409 on conflict); order creation uses an idempotency key and re-checks reference uniqueness. Fine for one shop; at several staff creating orders in the same second, move to a real database.
 - Sheets API quota is about 60 reads per minute per user. Each request batches its reads, but a very busy shop should plan a database later.
-- Passwords: PBKDF2-SHA256, 100k iterations (the Workers maximum). Sessions: signed HttpOnly SameSite=Strict cookie, 12 h sliding. Five wrong passwords lock the account for 15 minutes.
+- Sign-in: each account uses either a password (8 to 12 characters) or a PIN (4 to 6 digits). Admins can edit any account and reset its password or PIN; staff can change their own. The first time the built-in admin is edited in Settings it is copied into the USERS sheet with the same password, after which Cloudflare's `ADMIN_PASSWORD_HASH` is no longer used for that login (to recover, delete that row in the USERS tab).
+- Secrets: PBKDF2-SHA256, 100k iterations (the Workers maximum). Sessions: signed HttpOnly SameSite=Strict cookie, 12 h sliding. Five wrong passwords lock the account for 15 minutes.
 - SMS templates use "GHS" instead of "GH₵" so messages stay single-part GSM-7 (160 characters).
 - Auto SMS never blocks an action; failures are logged and can be retried from Messages.
