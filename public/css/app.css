@@ -1,0 +1,85 @@
+/* App layer: native-app feel. Evergreen shell, tabbed mobile navigation, depth, no input zoom, static login. */
+html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+body { overscroll-behavior-y: none; touch-action: manipulation; background: var(--bg); }
+button, a, .nav a, .tabbar a, .seg button, .tabs button { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.input, .select, .textarea { -webkit-appearance: none; appearance: none; }
+
+:root, :root[data-theme='light'] {
+  --bg: #e9efea;
+  --side-bg: #0d3b2d; --side-ink: rgba(255, 255, 255, 0.74); --side-ink-strong: #ffffff; --side-faint: rgba(255, 255, 255, 0.46);
+  --side-hover: rgba(255, 255, 255, 0.08); --side-active: rgba(255, 255, 255, 0.14); --side-line: rgba(255, 255, 255, 0.1);
+  --card-shadow: 0 1px 2px rgba(13, 59, 45, 0.06), 0 6px 16px rgba(13, 59, 45, 0.09), 0 18px 32px -12px rgba(13, 59, 45, 0.12);
+}
+:root[data-theme='dark'] {
+  --bg: #0d1210;
+  --side-bg: #0a2a20; --side-ink: rgba(255, 255, 255, 0.72); --side-ink-strong: #ffffff; --side-faint: rgba(255, 255, 255, 0.42);
+  --side-hover: rgba(255, 255, 255, 0.07); --side-active: rgba(255, 255, 255, 0.12); --side-line: rgba(255, 255, 255, 0.09);
+  --card-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+/* depth: cards sit above a tinted page */
+.card, .kpi:not(.t-hero) { box-shadow: var(--card-shadow); border-color: transparent; }
+.kpi.t-hero { box-shadow: 0 2px 4px rgba(13, 59, 45, 0.2), 0 12px 24px -4px rgba(13, 59, 45, 0.35); }
+.card-head { border-bottom-color: var(--border); }
+.topbar { background: color-mix(in srgb, var(--surface) 88%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px); border-bottom: 1px solid var(--border); box-shadow: 0 1px 0 rgba(13, 59, 45, 0.03), 0 4px 12px rgba(13, 59, 45, 0.05); }
+
+/* evergreen sidebar */
+.sidebar { background: var(--side-bg); border-right: 0; color: var(--side-ink); box-shadow: 4px 0 20px rgba(13, 59, 45, 0.18); }
+.sidebar .nav-group { color: var(--side-faint); }
+.nav a { color: var(--side-ink); }
+.nav a:hover { background: var(--side-hover); color: var(--side-ink-strong); }
+.nav a[aria-current='page'] { background: var(--side-active); color: var(--side-ink-strong); box-shadow: inset 3px 0 0 #7fd8ae; }
+.nav a[aria-current='page'] .icon { color: #7fd8ae; }
+.nav a .count { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.sidebar-foot { border-top-color: var(--side-line); }
+.sidebar .btn.ghost { color: var(--side-ink); }
+.sidebar .btn.ghost:hover { background: var(--side-hover); color: #fff; }
+.user-chip { color: var(--side-ink-strong); }
+.user-chip:hover { background: var(--side-hover); }
+.user-chip .who span, .user-chip .chev { color: var(--side-faint) !important; }
+.sidebar .avatar { background: rgba(255, 255, 255, 0.16); color: #fff; }
+:root[data-theme='dark'] .brand img { mix-blend-mode: normal; }
+.app.drawer-open .sidebar { box-shadow: var(--shadow-3); }
+
+/* bottom tab bar (phones and small tablets) */
+.tabbar { display: none; }
+@media (max-width: 900px) {
+  .sidebar { background: var(--side-bg); }
+  .page { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .topbar { padding-top: env(safe-area-inset-top); height: calc(var(--topbar-h) + env(safe-area-inset-top)); }
+  .menu-btn { display: none; }
+  .tabbar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: saturate(1.5) blur(18px); backdrop-filter: saturate(1.5) blur(18px); border-top: 1px solid var(--border); box-shadow: 0 -6px 20px rgba(13, 59, 45, 0.1); }
+  .tabbar a, .tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 2px; border: 0; background: none; border-radius: var(--r-md); color: var(--text-3); font-size: 11px; font-weight: 600; letter-spacing: 0.01em; transition: color var(--t-fast), background var(--t-fast), transform var(--t-fast); }
+  .tabbar a:active, .tabbar button:active { transform: scale(0.94); }
+  .tabbar a[aria-current='page'] { color: var(--brand-strong); }
+  .tabbar a[aria-current='page'] .icon { background: var(--brand-soft); border-radius: 999px; padding: 4px 14px; width: 54px; height: 30px; margin: -3px 0; stroke-width: 2.25; }
+  .app.drawer-open .tabbar { z-index: 30; }
+}
+
+/* inputs never trigger iOS zoom */
+@media (max-width: 900px), (pointer: coarse) {
+  .input, .select, .textarea, .palette input, input, select, textarea { font-size: 16px; }
+  .input, .select { height: 46px; }
+  .btn { min-height: 42px; }
+  .btn.sm { min-height: 36px; }
+}
+
+/* page transition */
+@keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.page > * { animation: page-in 240ms var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .page > * { animation: none; } }
+
+/* login: evergreen, fixed to the viewport, nothing jumps when the keyboard opens */
+.login { position: fixed; inset: 0; min-height: 0; height: 100dvh; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: max(var(--s6), env(safe-area-inset-top)) var(--s5) max(var(--s6), env(safe-area-inset-bottom)); background: var(--side-bg); overflow-y: auto; overscroll-behavior: contain; gap: var(--s6); }
+.login::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(60% 40% at 50% 0%, rgba(127, 216, 174, 0.16), transparent 70%); }
+.login-main { position: relative; width: 100%; display: flex; justify-content: center; }
+.login-col { max-width: 380px; gap: var(--s6); }
+.login-art img { height: 120px; mix-blend-mode: normal !important; }
+.login form { background: var(--surface); color: var(--text); padding: var(--s6); border-radius: var(--r-xl); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2), 0 24px 48px -12px rgba(0, 0, 0, 0.45); }
+.login .foot { position: relative; color: rgba(255, 255, 255, 0.55); padding: 0; }
+.login .err { min-height: 0; }
+.login .err:empty { display: none; }
+@media (max-height: 560px) { .login { justify-content: flex-start; } .login-art img { height: 72px; } }
+.nav a span.label { color: inherit; font-size: inherit; font-weight: inherit; }
+.nav a[aria-current='page'] .icon { color: #7fd8ae; }
+@media (max-width: 900px) { .btn.menu-btn, .menu-btn { display: none !important; } }

@@ -1,0 +1,12 @@
+{
+  "name": "DoctorFix Instant Phone Repairs",
+  "short_name": "DoctorFix",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d3b2d",
+  "theme_color": "#0d3b2d",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

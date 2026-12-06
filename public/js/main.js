@@ -52,7 +52,7 @@ function match(hash) {
 export const go = (path) => { location.hash = `#/${path}`; };
 export const query = () => new URLSearchParams((location.hash.split('?')[1] || ''));
 
-let shell, view, navEl, crumbEl, seq = 0;
+let shell, view, navEl, tabEl, crumbEl, seq = 0;
 
 function permFor(r) { return !r.perm || can(r.perm) || (r.path === 'settings' && can('settings.view')); }
 
@@ -63,7 +63,7 @@ async function render() {
   const mine = ++seq;
   const { route, params } = m;
   const top = route.parent ? ROUTES.find((r) => r.path === route.parent) : route;
-  [...navEl.querySelectorAll('a')].forEach((a) => (a.getAttribute('href') === `#/${top.path}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
+  [...navEl.querySelectorAll('a'), ...tabEl.querySelectorAll('a')].forEach((a) => (a.getAttribute('href') === `#/${top.path}` ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   const tabTitle = state.user.role === 'technician' && top.path === 'orders' ? 'My jobs' : route.title;
   mount(crumbEl, route.parent ? [h('a.parent', { href: `#/${top.path}` }, top.title), h('span.parent', '/')] : null, h('b', tabTitle));
   document.title = `${tabTitle} · DoctorFix`;
@@ -92,11 +92,16 @@ function buildShell() {
     if (u.role !== 'technician') navEl.append(h('div.nav-group', group));
     for (const r of items) navEl.append(h('a', { href: `#/${r.path}`, title: r.title }, icon(r.icon, 19), h('span.label', u.role === 'technician' && r.path === 'orders' ? 'My jobs' : r.title)));
   }
+  const tabItems = ['dashboard', 'orders', 'customers', 'payments'].map((p) => ROUTES.find((r) => r.path === p)).filter((r) => r && permFor(r)).slice(0, 4);
+  const openDrawer = () => { shell.classList.add('drawer-open'); shell.append(h('div.scrim', { onclick: () => { shell.classList.remove('drawer-open'); $('.scrim')?.remove(); } })); };
+  tabEl = h('nav.tabbar', { 'aria-label': 'Quick navigation' },
+    tabItems.map((r) => h('a', { href: `#/${r.path}` }, icon(r.icon, 22), h('span', u.role === 'technician' && r.path === 'orders' ? 'My jobs' : r.title))),
+    h('button', { type: 'button', onclick: openDrawer }, icon('menu', 22), h('span', 'More')));
   crumbEl = h('div.crumbs');
   const app = h('div.app' + (collapsed ? '.collapsed' : ''),
     h('aside.sidebar', { 'aria-label': 'Sidebar' },
       h('a.brand', { href: `#/${homeRoute()}`, 'aria-label': 'DoctorFix home' },
-        h('img.brand-full', { src: isDark() ? '/assets/brand/logo-horizontal-on-dark.png' : '/assets/brand/logo-horizontal.png', alt: 'DoctorFix', id: 'brand-img' }),
+        h('img.brand-full', { src: '/assets/brand/logo-horizontal-transparent.png', alt: 'DoctorFix' }),
         h('img.brand-icon', { src: '/assets/brand/icon.png', alt: '' })),
       navEl,
       h('div.sidebar-foot',
@@ -107,9 +112,10 @@ function buildShell() {
         h('button.btn.ghost.icon-only.menu-btn', { 'aria-label': 'Open menu', onclick: () => { app.classList.add('drawer-open'); app.append(h('div.scrim', { onclick: () => { app.classList.remove('drawer-open'); $('.scrim')?.remove(); } })); } }, icon('menu')),
         crumbEl, h('div.spacer'),
         can('customers.view') || can('orders.view') ? h('button.search-trigger', { 'aria-label': 'Search', onclick: openSearch }, icon('search', 16), h('span', 'Search orders, customers…'), h('kbd', navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K')) : null,
-        h('button.btn.ghost.icon-only', { 'aria-label': 'Toggle dark mode', title: 'Toggle dark mode', onclick: () => { setTheme(isDark() ? 'light' : 'dark'); $('#brand-img').src = isDark() ? '/assets/brand/logo-horizontal-on-dark.png' : '/assets/brand/logo-horizontal.png'; render(); } }, icon('moon', 18)),
+        h('button.btn.ghost.icon-only', { 'aria-label': 'Toggle dark mode', title: 'Toggle dark mode', onclick: () => { setTheme(isDark() ? 'light' : 'dark'); render(); } }, icon('moon', 18)),
         can('orders.write') ? h('a.btn.primary', { href: '#/orders/new' }, icon('plus', 16), h('span', 'New order')) : null),
-      (view = h('main', { id: 'main-content', tabindex: '-1', style: 'outline:none' }))));
+      (view = h('main', { id: 'main-content', tabindex: '-1', style: 'outline:none' })),
+      tabEl));
   shell = app;
   mount(root, h('a.skip', { href: '#main-content' }, 'Skip to content'), app);
 }
@@ -139,15 +145,15 @@ function changePassword() {
 }
 
 function showLogin(note) {
-  const user = h('input.input', { name: 'username', autocomplete: 'username', autocapitalize: 'none', autofocus: true, 'aria-label': 'Username', placeholder: 'Username' });
-  const pass = h('input.input', { name: 'password', type: 'password', autocomplete: 'current-password', 'aria-label': 'Password or PIN', placeholder: 'Password or PIN' });
+  const user = h('input.input', { name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: false, enterkeyhint: 'next', 'aria-label': 'Username', placeholder: 'Username' });
+  const pass = h('input.input', { name: 'password', type: 'password', autocomplete: 'current-password', enterkeyhint: 'go', 'aria-label': 'Password or PIN', placeholder: 'Password or PIN' });
   const err = h('div.err', { role: 'alert' }, note || '');
   const btn = h('button.btn.dark.lg.block', { type: 'submit' }, 'Sign in');
   const eye = h('button.btn.ghost.icon-only.sm', { type: 'button', 'aria-label': 'Show password or PIN', style: 'position:absolute;right:5px;top:5px', onclick: () => { const s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eye-off' : 'eye', 16)); } }, icon('eye', 16));
   document.title = 'Sign in · DoctorFix';
   mount(root, h('div.login',
     h('div.login-main', h('div.login-col',
-      h('div.login-art', h('img', { src: isDark() ? '/assets/brand/logo-reversed.png' : '/assets/brand/logo-primary.png', alt: 'DoctorFix Instant Phone Repairs' })),
+      h('div.login-art', h('img', { src: '/assets/brand/logo-reversed.png', alt: 'DoctorFix Instant Phone Repairs' })),
       h('form', { onsubmit: async (e) => {
         e.preventDefault();
         if (!user.value.trim() || !pass.value) { err.textContent = 'Enter your username and password or PIN.'; return; }
