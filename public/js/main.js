@@ -122,7 +122,7 @@ function buildShell() {
     h('aside.sidebar', { 'aria-label': 'Sidebar' },
       h('div.brand-row',
         h('a.brand', { href: `#/${homeRoute()}`, 'aria-label': 'DoctorFix home' },
-          h('span.brand-tile', h('img', { src: '/assets/brand/icon.png', alt: '' })),
+          h('span.brand-tile', h('img', { src: '/assets/brand/icon-white.png', alt: '' })),
           h('span.brand-text', h('b', 'DoctorFix'), h('span', 'Premium Repairs'))),
         h('button.collapse-top', { type: 'button', 'aria-label': 'Collapse or expand the sidebar', title: collapsed ? 'Show names' : 'Hide names', onclick: (e) => { app.classList.toggle('collapsed'); const c = app.classList.contains('collapsed'); e.currentTarget.title = c ? 'Show names' : 'Hide names'; try { localStorage.setItem('df-collapsed', c ? '1' : '0'); } catch {} } }, icon('panel-left', 19))),
       navEl,
