@@ -303,3 +303,6 @@
 .list-item .owed { font-weight: 600; font-size: var(--fs-sm); margin-right: var(--s2); }
 .grid.main-side, .grid.c2 { align-items: stretch; }
 .card-body .chart { margin-top: var(--s2); }
+.k-spark { margin-top: var(--s2); opacity: 0.95; }
+.spark { width: 100%; max-width: 220px; height: auto; }
+.chart svg text { font-family: var(--font); }
