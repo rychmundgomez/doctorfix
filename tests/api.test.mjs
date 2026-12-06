@@ -330,3 +330,23 @@ test('photos, alerts, closing summary and warranty return link', async () => {
   ok(ret);
   assert.equal((await call('orders.get', { id: ret.data.id })).data.order.returnOfId, o.id);
 });
+
+test('Google Drive photos: full picture goes to the right folder, thumbnail stays, removal trashes it', async () => {
+  fake.env.DRIVE_UPLOAD_URL = 'https://drive.test/exec'; fake.env.DRIVE_UPLOAD_SECRET = 'drive-secret';
+  try {
+    const o = (await call('orders.list', { status: 'All', pageSize: 5 })).data.items[0];
+    const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+    const full = 'data:image/jpeg;base64,/9j/FULLFULLFULL==';
+    const a = await call('photos.add', { orderId: o.id, kind: 'other', data: jpg, full });
+    ok(a, 'add');
+    const files = Object.values(fake.state.drive.files);
+    assert.equal(files.at(-1).folder, 'Other photos');
+    assert.equal(a.data.driveId.startsWith('f'), true);
+    const g = await call('photos.get', { id: a.data.id }); assert.equal(g.data, full);
+    ok(await call('photos.remove', { id: a.data.id }));
+    assert.equal(fake.state.drive.files[a.data.driveId], undefined);
+    const me = (await call('auth.me')).data.user;
+    ok(await call('auth.setAvatar', { avatar: jpg }));
+    assert.equal(Object.values(fake.state.drive.files).some((f) => f.folder === 'Profile pictures'), true, me.username);
+  } finally { delete fake.env.DRIVE_UPLOAD_URL; delete fake.env.DRIVE_UPLOAD_SECRET; }
+});

@@ -28,6 +28,7 @@ const ACTIONS = {
   'dashboard.closing': ['dashboard.view', extras.closing],
   'dashboard.sendClosing': ['sms.send', extras.sendClosing],
   'photos.list': ['orders.view', extras.photosList],
+  'photos.get': ['orders.view', extras.photosGet],
   'photos.add': ['orders.status', extras.photosAdd],
   'photos.remove': ['orders.write', extras.photosRemove],
 
