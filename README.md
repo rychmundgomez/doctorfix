@@ -1,61 +1,44 @@
-# DoctorFix — Phone Repair CRM
+# DoctorFix CRM
 
-Cloudflare Pages (static frontend) + one Pages Function (`/api`). Data lives in a Google Sheet, accessed through the Google Sheets API with a service account (no Apps Script, no Google libraries — the token is signed with Web Crypto). SMS goes through Arkesel.
+Repair-shop CRM for DoctorFix Instant Phone Repairs. Cloudflare Pages (static frontend, no build step) + one Pages Function (`/api`). Data lives in a Google Sheet through the Sheets REST API with a service account (token signed with Web Crypto; no Apps Script, no Google SDK). SMS goes through Arkesel.
 
-## Features
-- Repair jobs: device, IMEI, fault, accessories, passcode, quote, promised date, technician, warranty
-- Status pipeline: Received → Diagnosing → Awaiting Parts → Repairing → Ready → Collected / Cancelled
-- Auto SMS on job created, Ready (with balance due) and Collected (thank-you + warranty) — templates editable in Settings
-- Manual SMS from any job or the SMS page, with a full log
-- Payments (deposits, part payments), balances, printable job ticket (80mm receipt)
-- Customers with repair history
-- Parts stock: using a part on a job deducts stock and adds its cost to the job
-- Dashboard: jobs in today, cash taken, month total, money owed, overdue and ready-for-pickup lists
-- Two logins: **owner** (everything) and **staff** (no costs, no settings, can't delete payments)
+## Modules
+Dashboard · Orders (5-step intake, status workflow, timeline, receipt and job-sheet printing) · Customers · Technicians · Payments (append-only ledger, refunds) · Inventory (movement ledger, low-stock alerts) · Expenses · Reports (sales, repairs, financial, inventory, CSV and print) · Messages (SMS log, retry) · Settings (business, SMS templates, receipt terms, staff accounts) · global search (Ctrl/⌘ K) · activity log.
+
+## Roles
+| Role | Can |
+|---|---|
+| admin | everything, including settings, users, deleting expenses, reopening collected orders |
+| manager | orders, customers, payments, refunds, technicians, inventory, expenses, reports, SMS; settings read-only |
+| technician | only jobs assigned to them: update status, add diagnosis/notes, use parts. No prices, payments or phone numbers |
+
+Permissions are enforced on the server (`lib/constants.js` → `PERMISSIONS`, checked in `functions/api/index.js`), not just hidden in the UI.
 
 ## Setup
+1. **Google Sheet**: create a blank sheet, copy its ID from the URL (`/d/<ID>/edit`).
+2. **Service account**: Google Cloud Console → enable *Google Sheets API* → IAM → Service Accounts → create → Keys → JSON. Share the sheet with the `client_email` as **Editor**. Tabs and headers are created on first run.
+3. **Arkesel**: get an API key at sms.arkesel.com and register a sender ID (max 11 chars). Messages only send once the sender ID is approved.
+4. **Admin password hash**: `npm run hash -- "a strong password"` and copy the output into `ADMIN_PASSWORD_HASH`.
+5. **Cloudflare Pages**: connect this repo. Build command: none. Output directory: `public`. Add the variables from `.dev.vars.example` as Secrets, then deploy. Other staff accounts are created in Settings → Team.
 
-### 1. Google Sheet + service account
-1. Create a blank Google Sheet. Copy its ID from the URL: `docs.google.com/spreadsheets/d/<THIS_PART>/edit`.
-2. In [Google Cloud Console](https://console.cloud.google.com/): create a project → enable **Google Sheets API**.
-3. IAM & Admin → Service Accounts → create one → Keys → Add key → JSON. Download it.
-4. Share the Google Sheet with the service account's `client_email` as **Editor**.
-
-The app creates all tabs and headers itself on first run.
-
-### 2. Arkesel
-Create an account at sms.arkesel.com, get your API key, and register a sender ID (max 11 characters).
-
-### 3. Deploy on Cloudflare Pages
-1. Push this repo to GitHub.
-2. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick the repo.
-3. Build settings: Framework preset **None**, build command **empty**, build output directory **`public`**.
-4. Settings → Variables and Secrets — add everything from `.dev.vars.example` (use **Secret** type for keys/passwords):
-   - `GOOGLE_SHEET_ID`
-   - `GOOGLE_CLIENT_EMAIL` — `client_email` from the JSON key
-   - `GOOGLE_PRIVATE_KEY` — `private_key` from the JSON key (paste as-is, including `\n`)
-   - `OWNER_PASSWORD`, `STAFF_PASSWORD`
-   - `SESSION_SECRET` — any long random string
-   - `ARKESEL_API_KEY`, `SMS_SENDER_ID`
-5. Deployments → Retry deployment (variables only apply to new deployments). Open the site, log in with the owner password, then set shop name, phone and SMS templates in **Settings**.
-
-## Local dev
-```bash
+## Local
+```
 npm install
-cp .dev.vars.example .dev.vars   # fill it in
-npm run dev                      # wrangler pages dev public
+npm test          # 13 API tests against a fake Google Sheet / Arkesel
+npm run preview   # UI with demo data, no credentials needed: http://localhost:8788  (owner / OwnerPass123)
+npm run dev       # real wrangler dev server, needs .dev.vars
 ```
 
-## Structure
-```
-functions/api/index.js  Pages Function: API router (POST /api { action, ... })
-lib/sheets.js           Google Sheets data layer + schema + service-account auth
-lib/auth.js             Password login, signed session tokens
-lib/sms.js              Arkesel SMS + phone normalisation (0244… → 233244…)
-lib/env.js              Per-request env holder
-wrangler.toml           Cloudflare Pages config
-public/               Frontend (index.html, app.js, styles.css)
-```
+## Definitions used in reports
+- **Invoiced** = value of orders received in the period, cancelled excluded.
+- **Collected** = payments received minus refunds, by payment date.
+- **Profit** = Collected − Expenses. Cash-basis estimate; it does not value parts still in stock.
+- Order total = final cost if set, otherwise the estimate. Payment status (Unpaid / Partially Paid / Fully Paid / Refunded) is always computed from the ledger.
+- Times use Africa/Accra (UTC+0).
 
-## Sheet tabs
-Customers · Repairs · Payments · Parts · PartUsage · SmsLog · Settings — don't rename columns; you can read and filter the data freely in Sheets.
+## Design notes and assumptions
+- Google Sheets has no transactions, so: payments, stock movements, status history, SMS and activity logs are append-only; orders use a version check (409 on conflict); order creation uses an idempotency key and re-checks reference uniqueness. Fine for one shop; at several staff creating orders in the same second, move to a real database.
+- Sheets API quota is about 60 reads per minute per user. Each request batches its reads, but a very busy shop should plan a database later.
+- Passwords: PBKDF2-SHA256, 100k iterations (the Workers maximum). Sessions: signed HttpOnly SameSite=Strict cookie, 12 h sliding. Five wrong passwords lock the account for 15 minutes.
+- SMS templates use "GHS" instead of "GH₵" so messages stay single-part GSM-7 (160 characters).
+- Auto SMS never blocks an action; failures are logged and can be retried from Messages.

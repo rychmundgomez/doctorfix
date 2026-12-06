@@ -1,188 +1,148 @@
-// Single API endpoint: POST /api  { action, ...params }  with  Authorization: Bearer <token>
-// Cloudflare Pages Function — served at /api
-import { ensureSchema, readTab, readTabs, appendRows, updateById, deleteById, newId } from '../../lib/sheets.js';
-import { login, verify } from '../../lib/auth.js';
-import { sendSms, fillTemplate } from '../../lib/sms.js';
-import { setEnv } from '../../lib/env.js';
+// POST /api  { "action": "orders.create", "data": {...} }
+// This file only routes: it authenticates, checks the permission for the action, and calls a service in lib/services.
+import { readEnv, missingEnv } from '../../lib/env.js';
+import { createDb } from '../../lib/sheets.js';
+import { ApiError } from '../../lib/helpers.js';
+import { can, clearCookie, currentUser, login, sessionCookie, signSession, throttleIp } from '../../lib/auth.js';
+import { makeCtx } from '../../lib/services/core.js';
+import * as customers from '../../lib/services/customers.js';
+import * as orders from '../../lib/services/orders.js';
+import * as payments from '../../lib/services/payments.js';
+import * as technicians from '../../lib/services/technicians.js';
+import * as inventory from '../../lib/services/inventory.js';
+import * as expenses from '../../lib/services/expenses.js';
+import * as dashboard from '../../lib/services/dashboard.js';
+import * as reports from '../../lib/services/reports.js';
+import * as messages from '../../lib/services/messages.js';
+import * as settings from '../../lib/services/settings.js';
+import * as users from '../../lib/services/users.js';
 
-const STATUSES = ['Received', 'Diagnosing', 'Awaiting Parts', 'Repairing', 'Ready', 'Collected', 'Cancelled'];
-const now = () => new Date().toISOString();
-const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-const str = (v, max = 500) => String(v ?? '').trim().slice(0, max);
+// action -> [permission needed, handler]. A handler returns either data, or { data, message }.
+const ACTIONS = {
+  'dashboard.overview': ['dashboard.view', dashboard.overview],
+  'dashboard.analytics': ['dashboard.view', dashboard.analytics],
 
-class HttpError extends Error {
-  constructor(code, msg) { super(msg); this.code = code; }
-}
+  'orders.list': ['orders.view', orders.list],
+  'orders.get': ['orders.view', orders.get],
+  'orders.create': ['orders.write', orders.create],
+  'orders.update': ['orders.view', orders.update], // technicians may add a diagnosis; the service limits what they can change
+  'orders.updateStatus': ['orders.status', orders.updateStatus],
+  'orders.cancel': ['orders.write', orders.cancel],
+  'orders.history': ['orders.view', orders.history],
+  'orders.addNote': ['orders.notes', orders.addNote],
 
-async function settingsMap() {
-  const rows = await readTab('Settings');
-  return Object.fromEntries(rows.map((r) => [r.key, String(r.value)]));
-}
+  'customers.list': ['customers.view', customers.list],
+  'customers.get': ['customers.view', customers.get],
+  'customers.create': ['customers.write', customers.create],
+  'customers.update': ['customers.write', customers.update],
+  'customers.search': ['customers.view', customers.search],
 
-async function notify(type, repair, settings) {
-  if (settings[`auto_sms_${type}`] !== 'yes') return null;
-  const { Customers, Payments } = await readTabs(['Customers', 'Payments']);
-  const cust = Customers.find((c) => c.id === repair.customerId);
-  if (!cust || !cust.phone) return null;
-  const paid = Payments.filter((p) => p.repairId === repair.id).reduce((s, p) => s + num(p.amount), 0);
-  const vars = {
-    name: String(cust.name).split(' ')[0],
-    device: repair.device,
-    job: repair.id,
-    balance: Math.max(0, num(repair.quote) - paid).toFixed(2),
-    shop: settings.shop_name,
-    shopphone: settings.shop_phone,
-    warranty: repair.warrantyDays || settings.default_warranty_days,
-  };
-  return sendSms({ phone: cust.phone, message: fillTemplate(settings[`sms_${type}`], vars), repairId: repair.id, type });
-}
+  'payments.list': ['payments.view', payments.list],
+  'payments.get': ['payments.view', payments.get],
+  'payments.create': ['payments.write', payments.create],
 
-function stripCosts(data) {
-  data.Repairs.forEach((r) => delete r.partsCost);
-  data.Parts.forEach((p) => delete p.cost);
-  data.PartUsage.forEach((u) => delete u.cost);
-  data.SmsLog = data.SmsLog.slice(-100);
-  return data;
-}
+  'technicians.list': ['technicians.view', technicians.list],
+  'technicians.create': ['technicians.write', technicians.create],
+  'technicians.update': ['technicians.write', technicians.update],
+  'technicians.performance': ['technicians.view', technicians.performance],
 
-const actions = {
-  async bootstrap(_, user) {
-    const data = await readTabs(['Customers', 'Repairs', 'Payments', 'Parts', 'PartUsage', 'SmsLog', 'Settings']);
-    data.Settings = Object.fromEntries(data.Settings.map((r) => [r.key, String(r.value)]));
-    data.SmsLog = data.SmsLog.slice(-300);
-    for (const t of Object.keys(data)) if (Array.isArray(data[t])) data[t].forEach((r) => delete r._row);
-    return { role: user.role, statuses: STATUSES, ...(user.role === 'owner' ? data : stripCosts(data)) };
-  },
+  'inventory.list': ['inventory.view', inventory.list],
+  'inventory.create': ['inventory.manage', inventory.create],
+  'inventory.update': ['inventory.manage', inventory.update],
+  'inventory.adjust': ['inventory.stock', inventory.adjust],
+  'inventory.use': ['inventory.use', inventory.use],
+  'inventory.movements': ['inventory.view', inventory.movements],
 
-  async saveCustomer({ customer = {} }) {
-    const c = { name: str(customer.name, 120), phone: str(customer.phone, 30), altPhone: str(customer.altPhone, 30), notes: str(customer.notes) };
-    if (!c.name || !c.phone) throw new HttpError(400, 'Customer name and phone are required');
-    if (customer.id) return (await updateById('Customers', customer.id, c)).after;
-    const rec = { id: newId('CUS'), ...c, createdAt: now() };
-    await appendRows('Customers', [rec]);
-    return rec;
-  },
+  'expenses.list': ['expenses.view', expenses.list],
+  'expenses.create': ['expenses.write', expenses.create],
+  'expenses.update': ['expenses.write', expenses.update],
+  'expenses.delete': ['expenses.delete', expenses.remove],
 
-  async saveRepair({ repair = {}, customer }, user) {
-    const settings = await settingsMap();
-    let customerId = repair.customerId;
-    if (!customerId && customer) customerId = (await actions.saveCustomer({ customer })).id;
-    if (!customerId) throw new HttpError(400, 'Select or add a customer');
+  'reports.sales': ['reports.view', reports.sales],
+  'reports.repairs': ['reports.view', reports.repairs],
+  'reports.financial': ['reports.view', reports.financial],
+  'reports.inventory': ['reports.view', reports.inventory],
 
-    const fields = {
-      customerId,
-      device: str(repair.device, 120), imei: str(repair.imei, 40), accessories: str(repair.accessories, 200),
-      passcode: str(repair.passcode, 60), fault: str(repair.fault, 1000), diagnosis: str(repair.diagnosis, 1000),
-      technician: str(repair.technician, 60), quote: num(repair.quote), dueDate: str(repair.dueDate, 20),
-      warrantyDays: str(repair.warrantyDays || settings.default_warranty_days, 5), notes: str(repair.notes, 1000),
-    };
-    if (user.role === 'owner' && repair.partsCost !== undefined) fields.partsCost = num(repair.partsCost);
-    if (!fields.device || !fields.fault) throw new HttpError(400, 'Device and fault are required');
-    const status = STATUSES.includes(repair.status) ? repair.status : 'Received';
-    const sms = [];
+  'sms.history': ['sms.view', messages.history],
+  'sms.preview': ['sms.send', messages.preview],
+  'sms.send': ['sms.send', messages.send],
+  'sms.retry': ['sms.send', messages.retryFailed],
+  'sms.settings': ['settings.view', settings.get],
 
-    if (!repair.id) {
-      const rec = { id: newId('JOB'), ...fields, partsCost: fields.partsCost || 0, status, receivedAt: now(), readyAt: '', collectedAt: '', updatedAt: now() };
-      await appendRows('Repairs', [rec]);
-      const s = await notify('received', rec, settings);
-      if (s) sms.push(s);
-      return { repair: rec, sms };
-    }
+  'settings.get': [null, settings.get], // any signed-in user (needs business name, templates etc.)
+  'settings.update': ['settings.manage', settings.update],
 
-    const patch = { ...fields, status, updatedAt: now() };
-    const before = (await readTab('Repairs')).find((r) => r.id === repair.id);
-    if (!before) throw new HttpError(404, 'Job not found');
-    if (status !== before.status) {
-      if (status === 'Ready') patch.readyAt = now();
-      if (status === 'Collected') patch.collectedAt = now();
-    }
-    const { after } = await updateById('Repairs', repair.id, patch);
-    if (status !== before.status && status === 'Ready') { const s = await notify('ready', after, settings); if (s) sms.push(s); }
-    if (status !== before.status && status === 'Collected') { const s = await notify('collected', after, settings); if (s) sms.push(s); }
-    return { repair: after, sms };
-  },
-
-  async addPayment({ repairId, amount, method, note }) {
-    if (!repairId || num(amount) <= 0) throw new HttpError(400, 'Enter a valid amount');
-    const rec = { id: newId('PAY'), repairId, amount: num(amount), method: str(method, 30) || 'Cash', note: str(note, 200), createdAt: now() };
-    await appendRows('Payments', [rec]);
-    return rec;
-  },
-
-  async deletePayment({ id }, user) {
-    if (user.role !== 'owner') throw new HttpError(403, 'Owner only');
-    await deleteById('Payments', id);
-    return { ok: true };
-  },
-
-  async savePart({ part = {} }, user) {
-    if (user.role !== 'owner') throw new HttpError(403, 'Owner only');
-    const p = { name: str(part.name, 120), compatible: str(part.compatible, 200), qty: num(part.qty), cost: num(part.cost), price: num(part.price), updatedAt: now() };
-    if (!p.name) throw new HttpError(400, 'Part name is required');
-    if (part.id) return (await updateById('Parts', part.id, p)).after;
-    const rec = { id: newId('PRT'), ...p };
-    await appendRows('Parts', [rec]);
-    return rec;
-  },
-
-  async usePart({ repairId, partId, qty }) {
-    const q = Math.max(1, Math.floor(num(qty) || 1));
-    const { Parts, Repairs } = await readTabs(['Parts', 'Repairs']);
-    const part = Parts.find((p) => p.id === partId);
-    const job = Repairs.find((r) => r.id === repairId);
-    if (!part || !job) throw new HttpError(404, 'Part or job not found');
-    if (num(part.qty) < q) throw new HttpError(400, `Only ${part.qty} in stock`);
-    const cost = num(part.cost) * q;
-    await updateById('Parts', partId, { qty: num(part.qty) - q, updatedAt: now() });
-    await updateById('Repairs', repairId, { partsCost: num(job.partsCost) + cost, updatedAt: now() });
-    const rec = { id: newId('USE'), repairId, partId, partName: part.name, qty: q, cost, createdAt: now() };
-    await appendRows('PartUsage', [rec]);
-    return rec;
-  },
-
-  async sendSms({ phone, message, repairId }) {
-    if (!phone || !str(message)) throw new HttpError(400, 'Phone and message are required');
-    return sendSms({ phone, message: str(message, 640), repairId: repairId || '', type: 'manual' });
-  },
-
-  async saveSettings({ settings = {} }, user) {
-    if (user.role !== 'owner') throw new HttpError(403, 'Owner only');
-    const current = await settingsMap();
-    const add = [];
-    for (const [k, v] of Object.entries(settings)) {
-      if (!/^[a-z_]{2,40}$/.test(k)) continue;
-      if (k in current) { if (current[k] !== String(v)) await updateById('Settings', k, { value: str(v, 640) }, 'key'); }
-      else add.push({ key: k, value: str(v, 640) });
-    }
-    if (add.length) await appendRows('Settings', add);
-    return settingsMap();
-  },
+  'users.list': ['users.manage', users.list],
+  'users.create': ['users.manage', users.create],
+  'users.update': ['users.manage', users.update],
+  'auth.changePassword': [null, users.changePassword],
 };
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
-  status,
-  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-});
+const json = (body, status = 200, headers = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
+const fail = (status, error, extra) => json({ success: false, error, ...(extra ? { details: extra } : {}) }, status);
 
 export async function onRequest({ request, env }) {
-  if (request.method !== 'POST') return json({ error: 'POST only' }, 405);
-  setEnv(env);
+  if (request.method !== 'POST') return fail(405, 'Use POST');
+  // CSRF defence on top of SameSite=Strict cookies: browsers always send Origin on cross-site POSTs
+  const origin = request.headers.get('Origin');
+  if (origin && new URL(origin).host !== new URL(request.url).host) return fail(403, 'Cross-site requests are not allowed');
+  if (!(request.headers.get('Content-Type') || '').includes('application/json')) return fail(415, 'Send JSON');
+
+  const cfg = readEnv(env);
+  const missing = missingEnv(cfg);
+  if (missing.length) return fail(500, `The server is not configured yet. Missing: ${missing.join(', ')}`);
+
+  let body;
   try {
-    const { action, ...params } = await request.json().catch(() => ({}));
-
-    if (action === 'login') {
-      const session = await login(String(params.password || ''));
-      return session ? json(session) : json({ error: 'Wrong password' }, 401);
-    }
-
-    const user = await verify((request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, ''));
-    if (!user) return json({ error: 'Session expired. Log in again.' }, 401);
-    if (!actions[action]) return json({ error: 'Unknown action' }, 400);
-
-    await ensureSchema();
-    return json(await actions[action](params, user));
-  } catch (e) {
-    console.error(e);
-    return json({ error: e.message || 'Server error' }, e instanceof HttpError ? e.code : 500);
+    body = await request.json();
+  } catch {
+    return fail(400, 'Invalid JSON');
   }
+  const action = String(body?.action || '');
+  const data = body?.data && typeof body.data === 'object' ? body.data : {};
+
+  try {
+    const db = createDb(cfg);
+
+    // ---- sign in / out (no session needed) ----
+    if (action === 'auth.login') {
+      throttleIp(request.headers.get('CF-Connecting-IP') || 'local');
+      await db.ensureSchema();
+      const user = await login(cfg, db, data.username, data.password);
+      const token = await signSession(cfg, user);
+      return json({ success: true, data: { user: publicUser(user) }, message: 'Signed in' }, 200, { 'Set-Cookie': sessionCookie(request, token) });
+    }
+    if (action === 'auth.logout') return json({ success: true, data: {}, message: 'Signed out' }, 200, { 'Set-Cookie': clearCookie(request) });
+
+    // ---- everything else needs a valid session ----
+    await db.ensureSchema();
+    const user = await currentUser(cfg, db, request);
+    if (!user) return json({ success: false, error: 'Your session has expired. Please sign in again.' }, 401, { 'Set-Cookie': clearCookie(request) });
+    const headers = {};
+    if (user.renew) headers['Set-Cookie'] = sessionCookie(request, await signSession(cfg, { ...user, pv: await pvFor(cfg, db, user) }));
+
+    if (action === 'auth.me') return json({ success: true, data: { user: publicUser(user) } }, 200, headers);
+    const entry = ACTIONS[action];
+    if (!entry) return fail(404, 'Unknown action');
+    const [perm, handler] = entry;
+    if (perm && !can(user.role, perm)) return fail(403, 'You do not have permission to do that');
+
+    const ctx = makeCtx({ cfg, db, user });
+    const out = await handler(ctx, data);
+    const isWrapped = out && typeof out === 'object' && 'data' in out && Object.keys(out).every((k) => k === 'data' || k === 'message');
+    return json({ success: true, data: isWrapped ? out.data : out, message: isWrapped ? out.message : undefined }, 200, headers);
+  } catch (e) {
+    if (e instanceof ApiError) return fail(e.status, e.message, e.extra);
+    console.error('API error', action, e);
+    return fail(500, 'Something went wrong on the server. Please try again.');
+  }
+}
+
+const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role, technicianId: u.technicianId || '' });
+
+async function pvFor(cfg, db, user) {
+  if (user.id === 'env-admin') return cfg.adminPasswordHash.slice(-8);
+  const row = await db.find('USERS', user.id);
+  return row ? row.passwordHash.slice(-8) : '';
 }

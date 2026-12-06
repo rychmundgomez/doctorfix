@@ -1,17 +1,18 @@
-# Local dev: copy to .dev.vars. Production: Cloudflare Pages → Settings → Variables and Secrets.
-# Google Sheet (the ID is the long string in the sheet URL between /d/ and /edit)
+# Local dev: copy to .dev.vars. Production: Cloudflare Pages -> Settings -> Variables and Secrets (add as Secrets).
+
+# Google Sheet (the long ID in the sheet URL between /d/ and /edit)
 GOOGLE_SHEET_ID=
-# Service account (from the JSON key file)
-GOOGLE_CLIENT_EMAIL=
+# Service account (from the JSON key file): client_email and private_key
+GOOGLE_SERVICE_ACCOUNT_EMAIL=
 GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
 
-# Login
-OWNER_PASSWORD=
-STAFF_PASSWORD=
-# Any long random string
+# Sign-in for the built-in administrator. Create the hash with:  npm run hash -- "your password"
+ADMIN_USERNAME=owner
+ADMIN_PASSWORD_HASH=
+# Any long random string (32+ characters). Signs the session cookie.
 SESSION_SECRET=
 
-# SMS (Arkesel — sms.arkesel.com)
+# SMS (Arkesel, sms.arkesel.com)
 ARKESEL_API_KEY=
 # Approved sender ID, max 11 characters
-SMS_SENDER_ID=
+ARKESEL_SENDER_ID=DoctorFix
