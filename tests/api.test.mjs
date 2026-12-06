@@ -135,16 +135,16 @@ test('expenses, dashboard and reports reflect real records', async () => {
   assert.equal(d.data.kpis.netProfit, -920);
   assert.equal(d.data.kpis.completed, 1);
   assert.equal(d.data.kpis.avgRepairValue, 500);
-  assert.equal(d.data.kpis.outstanding, 200); // 120 (Samsung) + 80 (Tecno)
+  assert.equal(d.data.kpis.outstanding, 650); // 120 (Samsung) + 80 (Tecno) + 450 (screen used on the Tecno order is added to its bill)
   assert.equal(d.data.lowStock.length, 0);
   const a = await call('dashboard.analytics', { range: 'month' });
   ok(a);
   assert.equal(a.data.paymentBreakdown.reduce((s, x) => s + x.total, 0), 500);
   const f = await call('reports.financial', { range: 'year' });
   assert.equal(f.data.totals.profit, -920);
-  assert.equal(f.data.totals.invoiced, 700);
+  assert.equal(f.data.totals.invoiced, 1150);
   const s = await call('reports.sales', { range: 'year' });
-  assert.equal(s.data.byBrand[0].key, 'Apple');
+  assert.ok(s.data.byBrand.some((x) => x.key === 'Apple'));
 });
 
 test('cancel keeps the record and flags money to refund; refund restores the ledger', async () => {
@@ -199,4 +199,29 @@ test('account lockout after repeated failures; validation rejects bad input', as
 test('audit log captured the important actions', async () => {
   const log = fake.state.sheets.ACTIVITY_LOGS.rows.map((r) => r[4]);
   for (const a of ['order.create', 'order.status', 'payment.payment', 'payment.refund', 'order.cancel', 'inventory.use', 'expense.create', 'user.create']) assert.ok(log.includes(a), `missing ${a}`);
+});
+
+test('everything added to an order is added to its price automatically', async () => {
+  const c = await call('orders.create', { idempotencyKey: 'key-charges', customer: { name: 'Ato Quaye', phone: '0207778899' }, device: { brand: 'Tecno', model: 'Camon 20' }, repair: { reportedProblem: 'Broken screen', estimatedCost: 100 }, payment: { amount: 40, method: 'Cash' } });
+  ok(c);
+  const id = c.data.id;
+  let o = (await call('orders.get', { id })).data.order;
+  assert.equal(o.total, 100); assert.equal(o.balance, 60);
+  const part = (await call('inventory.create', { name: 'Camon 20 Screen', category: 'Screens', qty: 3, minQty: 1, unitCost: 200, price: 300 })).data;
+  ok(await call('inventory.use', { orderId: id, itemId: part.id, qty: 2 }));
+  o = (await call('orders.get', { id })).data.order;
+  assert.equal(o.partsTotal, 600); assert.equal(o.total, 700); assert.equal(o.balance, 660);
+  const ch = await call('orders.addCharge', { id, kind: 'labour', description: 'Extra soldering', amount: 50 });
+  ok(ch);
+  o = (await call('orders.get', { id })).data.order;
+  assert.equal(o.labourTotal, 50); assert.equal(o.total, 750); assert.equal(o.balance, 710); assert.equal(o.base, 100);
+  assert.equal((await call('orders.addCharge', { id, kind: 'part', description: 'x', amount: 5 })).status, 400);
+  ok(await call('orders.removeCharge', { id, itemId: ch.data.id }));
+  const g = await call('orders.get', { id });
+  assert.equal(g.data.order.total, 700);
+  // removing the screens puts them back in stock and takes them off the bill
+  const screens = g.data.items.find((i) => i.kind === 'part');
+  ok(await call('orders.removeCharge', { id, itemId: screens.id }));
+  assert.equal((await call('orders.get', { id })).data.order.total, 100);
+  assert.equal((await call('inventory.list', { q: 'Camon 20' })).data.items[0].qty, 3);
 });

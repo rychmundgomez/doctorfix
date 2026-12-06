@@ -54,10 +54,18 @@ export default async function ({ params, query: q }) {
     const dl = (rows) => h('dl.dl', rows.filter(Boolean).flatMap(([k, v]) => [h('dt', k), h('dd', v || '—')]));
 
     const repair = h('div.card', h('div.card-head', h('h2', 'Repair'), (can('orders.write') || (tech && !closed)) && h('button.btn.sm', { onclick: editOrder }, icon('pencil', 14), tech ? 'Add diagnosis' : 'Edit')),
-      h('div.card-body', dl([['Problem', o.reportedProblem], ['Diagnosis', o.diagnosis], ['Technician', (d.technician || o.technician)?.name || 'Not assigned'], o.imei && ['IMEI', h('span.mono', o.imei)], o.notes && ['Notes', o.notes], o.warrantyExpiry && ['Warranty until', dateOnly(o.warrantyExpiry)]])));
+      h('div.card-body', dl([['Problem', o.reportedProblem], ['Diagnosis', o.diagnosis], ['Technician', (d.technician || o.technician)?.name || 'Not assigned'], o.deviceCategory && o.deviceCategory !== 'Phone' && ['Type', o.deviceCategory], o.imei && ['IMEI / serial', h('span.mono', o.imei)], o.colour && ['Colour', o.colour], o.condition && ['Condition', o.condition], o.accessories && ['Left with us', o.accessories], o.notes && ['Notes', o.notes], o.warrantyExpiry && ['Warranty until', dateOnly(o.warrantyExpiry)]])));
 
-    const parts = h('div.card', h('div.card-head', h('h2', 'Parts used'), !closed && can('inventory.use') && h('button.btn.sm', { onclick: addPart }, icon('plus', 14), 'Add part')),
-      d.items.length ? h('div.list', d.items.map((i) => h('div.list-item', h('div.grow', h('div.t', i.description), h('div.s', `${i.qty} × ${i.recordedBy ? `added by ${i.recordedBy}` : ''}`)), !tech && h('span.num', money(i.unitPrice * i.qty))))) : empty('package', 'No parts recorded', 'Parts taken from stock for this job appear here.'));
+    const KIND = { part: 'Part', labour: 'Labour', other: 'Other' };
+    const partsCard = h('div.card', h('div.card-head', h('h2', 'Parts used'), !closed && can('inventory.use') && h('button.btn.sm', { onclick: addPart }, icon('plus', 14), 'Add part')),
+      d.items.length ? h('div.list', d.items.map((i) => h('div.list-item', h('div.grow', h('div.t', i.description), h('div.s', `${i.qty} used${i.recordedBy ? ` · ${i.recordedBy}` : ''}`))))) : empty('package', 'No parts recorded', 'Parts taken from stock for this job appear here.'));
+    const billCard = tech ? partsCard : h('div.card', h('div.card-head', h('h2', 'Bill'), !closed && can('orders.write') && h('button.btn.sm', { onclick: (e) => menu(e.currentTarget, [
+        ...(can('inventory.use') ? [{ label: 'Part from stock', icon: 'package', onClick: addPart }] : []), { label: 'Extra labour', icon: 'wrench', onClick: () => addCharge('labour') }, { label: 'Other charge', icon: 'receipt', onClick: () => addCharge('other') }], { align: 'right' }) }, icon('plus', 14), 'Add to bill')),
+      h('div.list',
+        h('div.list-item', h('div.grow', h('div.t', 'Workmanship'), h('div.s', 'Repair charge quoted at drop-off')), h('span.num', money(o.base))),
+        ...d.items.map((i) => h('div.list-item', h('div.grow', h('div.t', i.description), h('div.s', `${KIND[i.kind || 'part']}${i.qty > 1 ? ` · ${i.qty} × ${money(i.unitPrice)}` : ''}`)), h('span.num', money(i.qty * i.unitPrice)),
+          !closed && can('orders.write') && h('button.btn.ghost.sm.icon-only', { 'aria-label': 'Remove', title: 'Remove', onclick: () => removeItem(i) }, icon('x', 15))))),
+      h('div.card-foot', h('b', { style: 'color:var(--text)' }, 'Total'), h('b.num', { style: 'color:var(--text);font-size:16px' }, money(o.total))));
 
     const timeline = h('div.card', h('div.card-head', h('h2', 'Timeline')), h('div.card-body', h('div.tl', [
       ...d.history.map((x, i, arr) => h('div.tl-item.' + (i === arr.length - 1 && !closed ? 'now' : 'done'), h('div.tl-dot', i === arr.length - 1 && !closed ? null : icon('check', 12)), h('div', h('div.t', x.toStatus), h('div.s', `${dateTime(x.at)} · ${x.userName}${x.note ? ` · ${x.note}` : ''}`)))),
@@ -67,7 +75,7 @@ export default async function ({ params, query: q }) {
     const notes = h('div.card', h('div.card-head', h('h2', 'Notes'), can('orders.notes') || can('orders.write') ? h('button.btn.sm', { onclick: addNote }, icon('plus', 14), 'Add') : null),
       d.notes.length ? h('div.list', d.notes.map((n) => h('div.list-item', { style: 'align-items:flex-start' }, h('div.grow', h('div', n.summary), h('div.s', `${n.userName} · ${ago(n.at)}`))))) : empty('message-square', 'No notes yet'));
 
-    const left = [repair, parts, timeline];
+    const left = [repair, billCard, timeline];
     const right = [];
     if (!tech) {
       right.push(h('div.card', h('div.card-head', h('h2', 'Customer'), h('a.btn.ghost.sm', { href: `#/customers/${c.id}` }, 'Profile', icon('arrow-right', 14))),
@@ -76,7 +84,7 @@ export default async function ({ params, query: q }) {
       const total = o.total || 0;
       right.push(h('div.card', h('div.card-head', h('h2', 'Payment'), can('payments.write') && o.status !== 'Cancelled' && h('button.btn.sm.dark', { onclick: () => recordPayment(false) }, icon('plus', 14), 'Record payment')),
         h('div.card-body', h('div.stack-sm', { style: 'gap:8px' },
-          row('Price', o.estimatedCost ? money(o.estimatedCost) : '—', o.finalCost > 0), row('Final cost', o.finalCost ? money(o.finalCost) : '—'), row('Paid', money(o.net)), h('div.divider', { style: 'margin:4px 0' }),
+          row('Total bill', money(total)), row('Paid', money(o.net)), h('div.divider', { style: 'margin:4px 0' }),
           h('div.row.between', h('b', 'Balance'), h('b.num', { style: `font-size:20px;color:${o.balance > 0 ? 'var(--text)' : 'var(--green)'}` }, o.balance > 0 ? money(o.balance) : total ? 'Settled' : '—')))),
         d.payments.length ? h('div.list', { style: 'border-top:1px solid var(--border)' }, d.payments.slice().reverse().map((p) => h('div.list-item', h('div.grow', h('div.t', p.type === 'refund' ? 'Refund' : p.method), h('div.s', `${dateTime(p.createdAt)} · ${p.recordedBy}`)), h('span.num', { style: `font-weight:500;color:${p.type === 'refund' ? 'var(--danger)' : 'var(--text)'}` }, `${p.type === 'refund' ? '−' : ''}${money(p.amount)}`)))) : null,
         can('payments.write') && o.net > 0 && o.status !== 'Cancelled' ? h('div.card-foot', h('span', 'Need to return money?'), h('button.btn.ghost.sm', { onclick: () => recordPayment(true) }, 'Record refund')) : null));
@@ -128,10 +136,12 @@ export default async function ({ params, query: q }) {
     let fields;
     if (tech) fields = [field('Diagnosis', diag, { full: true })];
     else fields = [
-      field('Brand', f('brand', o.brand)), field('Model', f('model', o.model)),
+      field('Type', select(state.meta.deviceCategories || ['Phone'], o.deviceCategory || 'Phone', { name: 'deviceCategory' })), field('IMEI / serial', f('imei', o.imei)),
+      field('Brand', f('brand', o.brand)), field('Model', f('model', o.model)), field('Colour', f('colour', o.colour)), field('Left with us', f('accessories', o.accessories), { hint: 'Charger, case, SIM…' }),
+      field('Condition on arrival', textarea({ name: 'condition', value: o.condition || '', rows: 2 }), { full: true }),
       field('What is wrong?', textarea({ name: 'reportedProblem', value: o.reportedProblem, rows: 2 }), { full: true }), field('Diagnosis', diag, { full: true }),
-      field('Price', moneyInput({ name: 'estimatedCost', value: o.estimatedCost || '' })), field('Final price', moneyInput({ name: 'finalCost', value: o.finalCost || '' }), { hint: 'Only if different' }),
-      field('Technician', select([['', 'Not assigned']], o.technicianId || '', { name: 'technicianId' })), field('Ready by', f('expectedDate', o.expectedDate, { type: 'date' })),
+      field('Workmanship', moneyInput({ name: 'estimatedCost', value: o.base || '' }), { hint: 'Parts and extras are added on the bill' }),
+      field('Technician', select([['', 'Not assigned']], o.technicianId || '', { name: 'technicianId' })), field('Ready by', f('expectedDate', o.expectedDate, { type: 'date' })), field('Notes (staff only)', textarea({ name: 'notes', value: o.notes || '', rows: 2 }), { full: true }),
     ];
     const form = h('form', { onsubmit: (e) => e.preventDefault() }, h('div.form-grid', fields), err);
     if (!tech) api('technicians.list', {}).then((r) => { const s = form.querySelector('[name=technicianId]'); r.items.filter((t) => t.status === 'Active' || t.id === o.technicianId).forEach((t) => s.append(h('option', { value: t.id, selected: t.id === o.technicianId }, t.name))); }).catch(() => {});
@@ -139,9 +149,28 @@ export default async function ({ params, query: q }) {
       footer: (close) => [h('button.btn', { onclick: close }, 'Cancel'), h('button.btn.dark', { onclick: async (e) => {
         const btn = e.currentTarget; btn.disabled = true; err.textContent = '';
         const data = formData(form);
-        try { await api('orders.update', { id: o.id, version: o.version, ...data }); close(); toast('Order updated'); reload(); }
+        try { await api('orders.update', { id: o.id, version: o.version, ...data, finalCost: 0 }); close(); toast('Order updated'); reload(); }
         catch (ex) { err.textContent = ex.message; btn.disabled = false; }
       } }, 'Save changes')] });
+  }
+
+  function addCharge(kind) {
+    const desc = input({ placeholder: kind === 'labour' ? 'e.g. Extra soldering' : 'e.g. Screen protector', autofocus: true });
+    const amt = moneyInput();
+    const err = h('div.error');
+    modal({ title: kind === 'labour' ? 'Add extra labour' : 'Add other charge', sub: 'Added to the bill straight away.', body: h('div.stack-sm', field('What for', desc), field('Amount', amt), err),
+      footer: (close) => [h('button.btn', { onclick: close }, 'Cancel'), h('button.btn.dark', { onclick: async (e) => {
+        const a = Number(amt.querySelector('input').value);
+        if (!desc.value.trim() || !(a > 0)) { err.textContent = 'Enter what it is for and an amount.'; return; }
+        e.currentTarget.disabled = true;
+        try { await api('orders.addCharge', { id: d.order.id, kind, description: desc.value.trim(), amount: a }); close(); toast('Added to the bill'); reload(); } catch (ex) { err.textContent = ex.message; e.currentTarget.disabled = false; }
+      } }, 'Add')] });
+  }
+
+  async function removeItem(i) {
+    const ok = await confirmDialog({ title: 'Remove from the bill?', message: `${i.description} · ${money(i.qty * i.unitPrice)}${!i.kind || i.kind === 'part' ? '. The part goes back into stock.' : ''}`, confirmLabel: 'Remove', danger: true });
+    if (!ok) return;
+    try { await api('orders.removeCharge', { id: d.order.id, itemId: i.id }); toast('Removed'); reload(); } catch (e) { toast(e.message, 'err'); }
   }
 
   async function addPart() {
@@ -150,7 +179,7 @@ export default async function ({ params, query: q }) {
     const qty = input({ type: 'number', min: 1, value: 1, name: 'qty' });
     const err = h('div.error');
     api('inventory.list', { pageSize: 200 }).then((r) => { items = r.items; sel.replaceChildren(h('option', { value: '' }, 'Choose a part'), ...items.map((i) => h('option', { value: i.id, disabled: i.qty < 1 }, `${i.name} — ${i.qty} in stock`))); }).catch((e) => { err.textContent = e.message; });
-    modal({ title: 'Add part used', sub: 'Stock goes down automatically.', body: h('div.stack-sm', h('div.form-grid', field('Part', sel, { full: true }), field('Quantity', qty)), err),
+    modal({ title: 'Add part used', sub: 'Stock goes down and the price is added to the bill.', body: h('div.stack-sm', h('div.form-grid', field('Part', sel, { full: true }), field('Quantity', qty)), err),
       footer: (close) => [h('button.btn', { onclick: close }, 'Cancel'), h('button.btn.dark', { onclick: async (e) => {
         if (!sel.value) { err.textContent = 'Choose a part.'; return; }
         e.currentTarget.disabled = true;

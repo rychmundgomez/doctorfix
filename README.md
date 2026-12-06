@@ -33,7 +33,7 @@ npm run dev       # real wrangler dev server, needs .dev.vars
 - **Invoiced** = value of orders received in the period, cancelled excluded.
 - **Collected** = payments received minus refunds, by payment date.
 - **Profit** = Collected − Expenses. Cash-basis estimate; it does not value parts still in stock.
-- Order total = final cost if set, otherwise the estimate. Payment status (Unpaid / Partially Paid / Fully Paid / Refunded) is always computed from the ledger.
+- Order total = workmanship + every charge added to the order (parts at selling price, extra labour, other). Balance = total − paid. Payment status (Unpaid / Partially Paid / Fully Paid / Refunded) is always computed from the ledger.
 - Times use Africa/Accra (UTC+0).
 
 ## Design notes and assumptions

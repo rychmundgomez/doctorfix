@@ -30,6 +30,8 @@ const ACTIONS = {
   'orders.cancel': ['orders.write', orders.cancel],
   'orders.history': ['orders.view', orders.history],
   'orders.addNote': ['orders.notes', orders.addNote],
+  'orders.addCharge': ['orders.write', orders.addCharge],
+  'orders.removeCharge': ['orders.write', orders.removeCharge],
 
   'customers.list': ['customers.view', customers.list],
   'customers.get': ['customers.view', customers.get],
