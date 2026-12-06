@@ -28,7 +28,7 @@ export function lineChart(data, { height = 240, fmt = moneyShort, label = (k) =>
   if (pts.length > 1) {
     const path = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ');
     svg.append(el('path', { d: `${path} L${pts.at(-1)[0]},${m.t + ih} L${pts[0][0]},${m.t + ih} Z`, fill: color, 'fill-opacity': 0.08 }));
-    svg.append(el('path', { d: path, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    svg.append(el('path', { d: path, fill: 'none', stroke: color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, class: 'draw' }));
   } else if (pts.length === 1) svg.append(el('circle', { cx: pts[0][0], cy: pts[0][1], r: 4, fill: color }));
   const dot = el('circle', { r: 4.5, fill: 'var(--surface)', stroke: color, 'stroke-width': 2, style: 'display:none' });
   svg.append(dot);
@@ -61,7 +61,7 @@ export function barChart(data, { height = 200, color = 'var(--text)', tipFmt = n
   const tip = h('div.tip', { style: 'display:none' });
   data.forEach((d, i) => {
     const cx = m.l + (i + 0.5) * (iw / data.length), bh = (d.value / max) * ih;
-    const r = el('rect', { x: cx - bw / 2, y: m.t + ih - bh, width: bw, height: Math.max(bh, d.value ? 2 : 0), rx: 3, fill: color, opacity: 0.88 });
+    const r = el('rect', { x: cx - bw / 2, y: m.t + ih - bh, width: bw, height: Math.max(bh, d.value ? 2 : 0), rx: 3, fill: color, opacity: 0.88, class: 'grow' });
     r.addEventListener('pointerenter', () => { const b = svg.getBoundingClientRect(); tip.style.display = ''; tip.style.left = `${(cx / W) * b.width}px`; tip.style.top = `${((m.t + ih - bh) / H) * b.height}px`; tip.textContent = `${label(d.key)} · ${tipFmt(d.value)}`; r.setAttribute('opacity', 1); });
     r.addEventListener('pointerleave', () => { tip.style.display = 'none'; r.setAttribute('opacity', 0.88); });
     svg.append(r);
