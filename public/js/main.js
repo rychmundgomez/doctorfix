@@ -1,4 +1,6 @@
 // App entry: session check, shell (sidebar, top bar), hash router, theme, global search.
+import { initDatePickers } from './ui/datepicker.js';
+import { gearArt } from './ui/gear.js';
 import { h, icon, $, mount } from './core/dom.js';
 import { api } from './core/api.js';
 import { state, can } from './core/state.js';
@@ -113,12 +115,12 @@ function buildShell() {
   const app = h('div.app' + (collapsed ? '.collapsed' : ''),
     h('aside.sidebar', { 'aria-label': 'Sidebar' },
       h('a.brand', { href: `#/${homeRoute()}`, 'aria-label': 'DoctorFix home' },
-        h('img.brand-full', { src: '/assets/brand/logo-horizontal-transparent.png', alt: 'DoctorFix' }),
+        h('img.brand-full', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix' }),
         h('img.brand-icon', { src: '/assets/brand/icon.png', alt: '' })),
       navEl,
       h('div.sidebar-foot',
-        h('button.btn.ghost.icon-only.collapse-btn', { 'aria-label': 'Collapse sidebar', title: 'Collapse sidebar', onclick: () => { app.classList.toggle('collapsed'); try { localStorage.setItem('df-collapsed', app.classList.contains('collapsed') ? '1' : '0'); } catch {} } }, icon('panel-left')),
-        h('button.btn.ghost.icon-only.rail-logout', { 'aria-label': 'Sign out', title: 'Sign out', onclick: signOut }, icon('log-out', 20)),
+        h('button.rail-btn.collapse-btn', { type: 'button', title: collapsed ? 'Show names' : 'Hide names', onclick: (e) => { app.classList.toggle('collapsed'); const c = app.classList.contains('collapsed'); e.currentTarget.title = c ? 'Show names' : 'Hide names'; e.currentTarget.querySelector('.label').textContent = c ? 'Show names' : 'Hide names'; try { localStorage.setItem('df-collapsed', c ? '1' : '0'); } catch {} } }, icon('panel-left', 20), h('span.label', collapsed ? 'Show names' : 'Hide names')),
+        h('button.rail-btn.rail-logout', { type: 'button', title: 'Sign out', onclick: signOut }, icon('log-out', 20), h('span.label', 'Sign out')),
         h('button.user-chip', { onclick: (e) => profileMenu(e.currentTarget) }, h('div.avatar', initials(u.name)), h('div.who', h('b.truncate', u.name), h('span', u.role)), h('span.chev', { style: 'margin-left:auto;color:var(--text-3)' }, icon('chevron-down', 16))))),
     h('div.main',
       h('header.topbar',
@@ -167,16 +169,25 @@ function showLogin(note) {
   const eye = h('button.btn.ghost.icon-only.sm', { type: 'button', 'aria-label': 'Show password or PIN', style: 'position:absolute;right:5px;top:5px', onclick: () => { const s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eye-off' : 'eye', 16)); } }, icon('eye', 16));
   document.title = 'Sign in · DoctorFix';
   mount(root, h('div.login',
-    h('div.login-main', h('div.login-col',
-      h('div.login-art', h('img', { src: '/assets/brand/logo-reversed.png', alt: 'DoctorFix Instant Phone Repairs' })),
+    h('aside.login-side', h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Instant Phone Repairs' }), h('div.login-gear', gearArt())),
+    h('main.login-main', h('div.login-col',
+      h('div.login-head', h('h1', 'Sign in'), h('p', 'Use your username and your password or PIN.')),
       h('form', { onsubmit: async (e) => {
         e.preventDefault();
         if (!user.value.trim() || !pass.value) { err.textContent = 'Enter your username and password or PIN.'; return; }
         btn.disabled = true; btn.textContent = 'Signing in…'; err.textContent = '';
-        try { const r = await api('auth.login', { username: user.value.trim(), password: pass.value }); state.user = r.user; await boot(); }
+        try { const r = await api('auth.login', { username: user.value.trim(), password: pass.value }); state.user = r.user; const sp = splash(r.user.name); await boot(); sp.finish(); }
         catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = 'Sign in'; pass.value = ''; pass.focus(); }
-      } }, h('div.field', user), h('div.field', h('div', { style: 'position:relative' }, pass, eye)), err, btn))),
-    h('div.foot', h('span', 'DoctorFix Instant Phone Repairs'), h('span', 'Authorised staff only'))));
+      } }, h('div.field', user), h('div.field', h('div', { style: 'position:relative' }, pass, eye)), err, btn),
+      h('div.foot', h('span', 'DoctorFix Instant Phone Repairs'), h('span', 'Authorised staff only'))))));
+}
+
+// After sign-in: a gear and its screws turn while the app loads underneath, then it fades away.
+function splash(name) {
+  const t0 = performance.now(), quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const node = h('div.splash', { role: 'status', 'aria-label': 'Signing in' }, gearArt(), h('div.splash-text', h('b', `Welcome, ${(name || '').split(' ')[0] || 'there'}`), h('span', 'Getting your workshop ready')));
+  document.body.append(node);
+  return { finish: () => { const wait = Math.max(0, (quick ? 200 : 2000) - (performance.now() - t0)); setTimeout(() => { node.classList.add('out'); setTimeout(() => node.remove(), 500); }, wait); } };
 }
 
 async function loadSettings() { try { const r = await api('settings.get'); state.settings = r.settings; state.meta = r.meta; } catch { /* non-fatal */ } }
@@ -196,6 +207,7 @@ document.addEventListener('pointerdown', (e) => {
   const rip = h('span.ripple', { style: `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px` });
   b.append(rip); setTimeout(() => rip.remove(), 600);
 });
+initDatePickers();
 window.addEventListener('hashchange', render);
 window.addEventListener('df:signedout', () => showLogin('Your session has expired. Please sign in again.'));
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && state.user) { e.preventDefault(); openSearch(); } });

@@ -159,13 +159,16 @@ export function miniBars(values, { color = 'var(--brand)', width = 132, height =
 export function bubbles(items) {
   const tot = items.reduce((s, i) => s + i.value, 0) || 1;
   const top = [...items].sort((a, b) => b.value - a.value).slice(0, 3);
-  const spots = [[125, 135], [238, 112], [84, 52]];
-  const svg = el('svg', { viewBox: '0 0 320 230', role: 'img', 'aria-label': 'Share of total', class: 'bubbles' });
-  [...top].reverse().forEach((it) => {
-    const i = top.indexOf(it), share = it.value / tot, r = 26 + Math.sqrt(share) * 78;
-    const g = el('g', { class: 'bub' });
-    g.append(el('circle', { cx: spots[i][0], cy: spots[i][1], r, fill: it.color, stroke: 'var(--surface)', 'stroke-width': 4 }));
-    const t = el('text', { x: spots[i][0], y: spots[i][1] + 6, 'text-anchor': 'middle', class: 'btxt', style: `font-size:${Math.max(13, r / 3.4)}px` }); t.textContent = `${Math.round(share * 100)}%`;
+  const spots = [[0, 0], [0.95, -0.42], [-0.62, -0.82]];   // offsets in units of the largest radius
+  const radii = top.map((it) => 26 + Math.sqrt(it.value / tot) * 78), R = radii[0] || 1;
+  const circles = top.map((it, i) => ({ it, r: radii[i], x: spots[i][0] * R, y: spots[i][1] * R }));
+  const x0 = Math.min(...circles.map((c) => c.x - c.r)) - 6, x1 = Math.max(...circles.map((c) => c.x + c.r)) + 6;
+  const y0 = Math.min(...circles.map((c) => c.y - c.r)) - 6, y1 = Math.max(...circles.map((c) => c.y + c.r)) + 6;
+  const svg = el('svg', { viewBox: `${x0} ${y0} ${x1 - x0} ${y1 - y0}`, role: 'img', 'aria-label': 'Share of total', class: 'bubbles' });
+  circles.forEach((c) => {
+    const share = c.it.value / tot, g = el('g', { class: 'bub' });
+    g.append(el('circle', { cx: c.x, cy: c.y, r: c.r, fill: c.it.color, stroke: 'var(--surface)', 'stroke-width': 4 }));
+    const t = el('text', { x: c.x - (c === circles[0] && circles.length > 1 ? c.r * 0.28 : 0), y: c.y + c.r / 8, 'text-anchor': 'middle', class: 'btxt', style: `font-size:${Math.max(13, c.r / 3.2)}px` }); t.textContent = `${Math.round(share * 100)}%`;
     g.append(t); svg.append(g);
   });
   return svg;
