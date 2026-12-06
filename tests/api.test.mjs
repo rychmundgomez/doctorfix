@@ -388,3 +388,11 @@ test('busy times heat map returns a weekday-by-hour grid', async () => {
   assert.equal(r.data.grid.length, 7); assert.equal(r.data.grid[0].length, 24);
   assert.equal(r.data.grid.flat().reduce((s, n) => s + n, 0), r.data.total);
 });
+
+test('first SMS carries the tracking link even when the saved template has none', async () => {
+  ok(await call('settings.update', { settings: { sms_tpl_received: 'Hello {name}, {device} received. Order: {ref}' } }));
+  const before = fake.state.sms.length;
+  ok(await call('orders.create', { idempotencyKey: 'key-track', customer: { name: 'Ama Track', phone: '0201112223' }, device: { category: 'Phone', brand: 'Apple', model: 'iPhone 11' }, repair: { reportedProblem: 'Battery', repairService: 'Battery', estimatedCost: 100, expectedDate: '2099-01-01' } }), 'order');
+  assert.equal(fake.state.sms.length, before + 1);
+  assert.match(fake.state.sms.at(-1).message, /Track your repair: https:\/\/.+\/#\/track\?ref=DFX-/);
+});
