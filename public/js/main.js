@@ -14,7 +14,7 @@ const getTheme = () => { try { return localStorage.getItem('df-theme'); } catch 
 export function setTheme(t) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('df-theme', t); } catch { /* private mode */ }
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#0d0d10' : '#eceff2');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#1b1b1b' : '#f1f1f1');
 }
 setTheme(getTheme() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 const isDark = () => document.documentElement.dataset.theme === 'dark';
