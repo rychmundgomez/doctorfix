@@ -20,6 +20,11 @@ async function call(action, data = {}, { as, raw } = {}) {
 }
 const ok = (r, msg) => assert.equal(r.success, true, `${msg || ''} ${r.error || ''}`);
 
+test('a new sheet called Untitled spreadsheet is renamed on first use', async () => {
+  await call('auth.login', { username: 'owner', password: 'OwnerPass123' }, { as: '' });
+  assert.equal(fake.state.title, 'DoctorFix CRM');
+});
+
 test('login, bad password, and the session cookie', async () => {
   const bad = await call('auth.login', { username: 'owner', password: 'nope' });
   assert.equal(bad.status, 401);

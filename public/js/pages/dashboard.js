@@ -26,7 +26,7 @@ export default async function () {
   return h('div.stack', head, body);
 }
 
-const STATUS_COLOUR = { Received: 'var(--c2)', 'In Progress': 'var(--c5)', 'Ready for Collection': 'var(--c3)', Collected: 'var(--c6)', Cancelled: 'var(--c1)' };
+const STATUS_COLOUR = { Received: 'var(--c5)', 'In Progress': 'var(--c2)', 'Ready for Collection': 'var(--c3)', Collected: 'var(--c6)', Cancelled: 'var(--c1)' };
 const METHOD_COLOUR = ['var(--c0)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
 
 function view(o, a, range) {
@@ -35,10 +35,10 @@ function view(o, a, range) {
   const list = (items, render, emptyNode) => (items.length ? h('div.list', items.slice(0, 5).map(render)) : emptyNode);
   return [
     kpiStrip([
-      { label: `Money in ${label}`, spark: sparkline(a.revenue.map((x) => x.value)), value: k.collected, format: 'money', delta: k.collectedChange, foot: k.collectedChange == null ? '' : 'vs previous period' },
-      { label: 'Still owed', value: k.outstanding, format: 'money', foot: `${k.outstandingCount} order${k.outstandingCount === 1 ? '' : 's'}` },
-      { label: 'In the shop', value: k.active, foot: `${k.ordersToday} new today` },
-      { label: 'Ready to collect', value: k.awaitingCollection },
+      { label: `Money in ${label}`, tone: 'hero', spark: sparkline(a.revenue.map((x) => x.value), { color: 'currentColor' }), value: k.collected, format: 'money', delta: k.collectedChange, foot: k.collectedChange == null ? '' : 'vs previous period' },
+      { label: 'Still owed', tone: 'vanilla', value: k.outstanding, format: 'money', foot: `${k.outstandingCount} order${k.outstandingCount === 1 ? '' : 's'}` },
+      { label: 'In the shop', tone: 'blush', value: k.active, foot: `${k.ordersToday} new today` },
+      { label: 'Ready to collect', tone: 'mint', value: k.awaitingCollection },
     ], '.hier'),
     h('div.grid.main-side',
       h('div.card', h('div.card-head', h('h2', range === 'today' ? 'Money in, last 7 days' : 'Money in'), h('span.meta', `${dateShort(a.revenue[0]?.key || o.range.from)} – ${dateShort(a.revenue.at(-1)?.key || o.range.to)}`)), h('div.card-body', lineChart(a.revenue, { height: 260 }))),

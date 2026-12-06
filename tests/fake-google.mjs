@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 
 export function installFakeGoogle() {
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const state = { sheets: {}, nextId: 1, sms: [], smsFail: false, calls: 0 };
+  const state = { title: 'Untitled spreadsheet', sheets: {}, nextId: 1, sms: [], smsFail: false, calls: 0 };
   const J = (d, s = 200) => new Response(JSON.stringify(d), { status: s, headers: { 'Content-Type': 'application/json' } });
   const parse = (r) => {
     const [t, a] = decodeURIComponent(r).split('!');
@@ -39,9 +39,10 @@ export function installFakeGoogle() {
     const method = opts.method || 'GET';
     const data = opts.body ? JSON.parse(opts.body) : null;
     const p = u.pathname.replace(/^\/v4\/spreadsheets\/[^/:]+/, '');
-    if (p === '' && method === 'GET') return J({ sheets: Object.entries(state.sheets).map(([title, s]) => ({ properties: { title, sheetId: s.id } })) });
+    if (p === '' && method === 'GET') return J({ properties: { title: state.title }, sheets: Object.entries(state.sheets).map(([title, s]) => ({ properties: { title, sheetId: s.id } })) });
     if (p === ':batchUpdate') {
       for (const r of data.requests) {
+        if (r.updateSpreadsheetProperties) state.title = r.updateSpreadsheetProperties.properties.title;
         if (r.addSheet) state.sheets[r.addSheet.properties.title] = { id: state.nextId++, rows: [] };
         if (r.deleteDimension) {
           const s = Object.values(state.sheets).find((x) => x.id === r.deleteDimension.range.sheetId);

@@ -397,3 +397,30 @@ h1 { letter-spacing: -0.01em; }
 .tl-item.now .tl-dot::after { background: var(--text); }
 .notice { border-radius: var(--r-md); }
 @media print { .card, .kpis { box-shadow: none; } }
+
+/* ---- Swatch palette layer ---- */
+.kpis, .kpis.hier { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s4); background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+@media (max-width: 900px) { .kpis, .kpis.hier { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); } }
+@media (min-width: 1101px) { .kpis.hier { grid-template-columns: 1.7fr 1fr 1fr 1fr; } }
+.kpi { margin: 0; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--tone-bg, var(--surface)); color: var(--tone-ink, var(--text)); box-shadow: var(--shadow-low); position: relative; overflow: hidden; }
+.kpi .k-label { color: inherit; opacity: 0.78; }
+.kpi .k-value small, .kpi .k-foot { color: inherit; opacity: 0.7; }
+.kpi .delta.up, .kpi .delta.down, .kpi .delta.flat { color: inherit; opacity: 1; }
+.kpi::after { content: ''; position: absolute; left: var(--s5); right: var(--s5); bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: currentColor; opacity: 0.35; }
+.kpi.t-hero::after { display: none; }
+.kpis.hier .kpi:first-child { background: var(--tone-bg, var(--surface)); box-shadow: var(--shadow-low); }
+.kpi.t-hero { --tone-bg: var(--tone-hero-bg); --tone-ink: var(--tone-hero-ink); border-color: transparent; box-shadow: var(--shadow-med); }
+.kpi.t-hero .k-label, .kpi.t-hero .k-foot { opacity: 0.82; }
+.kpi.t-hero .spark { color: #fff; }
+.kpi.t-mint { --tone-bg: var(--tone-mint-bg); --tone-ink: var(--tone-mint-ink); border-color: transparent; }
+.kpi.t-vanilla { --tone-bg: var(--tone-vanilla-bg); --tone-ink: var(--tone-vanilla-ink); border-color: transparent; }
+.kpi.t-blush { --tone-bg: var(--tone-blush-bg); --tone-ink: var(--tone-blush-ink); border-color: transparent; }
+.kpi.t-apricot { --tone-bg: var(--tone-apricot-bg); --tone-ink: var(--tone-apricot-ink); border-color: transparent; }
+.kpi.t-pearl { --tone-bg: var(--tone-pearl-bg); --tone-ink: var(--tone-pearl-ink); }
+.badge.orange { background: var(--orange-soft); color: var(--orange-ink); }
+.badge.accent { background: var(--brand-soft); color: var(--brand-strong); }
+.avatar.red { background: var(--brand); color: var(--on-brand); }
+.btn.primary, .btn.dark { background: var(--brand); color: var(--on-brand); border-color: transparent; }
+.btn.primary:hover, .btn.dark:hover { background: var(--brand-strong); }
+.nav a[aria-current='page'] { background: var(--brand-soft); color: var(--brand-strong); }
+.nav a[aria-current='page'] .icon { color: var(--brand-strong); }
