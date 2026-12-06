@@ -121,7 +121,7 @@ function buildShell() {
       navEl,
       h('div.sidebar-foot',
         h('button.rail-btn.collapse-btn', { type: 'button', title: collapsed ? 'Show names' : 'Hide names', onclick: (e) => { app.classList.toggle('collapsed'); const c = app.classList.contains('collapsed'); e.currentTarget.title = c ? 'Show names' : 'Hide names'; e.currentTarget.querySelector('.label').textContent = c ? 'Show names' : 'Hide names'; try { localStorage.setItem('df-collapsed', c ? '1' : '0'); } catch {} } }, icon('panel-left', 20), h('span.label', collapsed ? 'Show names' : 'Hide names')),
-        h('button.rail-btn.rail-logout', { type: 'button', title: 'Sign out', onclick: signOut }, icon('log-out', 20), h('span.label', 'Sign out')),
+        h('button.rail-btn.rail-logout', { type: 'button', title: 'Sign out', onclick: confirmSignOut }, icon('log-out', 20), h('span.label', 'Sign out')),
         h('button.user-chip', { onclick: (e) => profileMenu(e.currentTarget) }, avatar(u), h('div.who', h('b.truncate', u.name), h('span', u.role)), h('span.chev', { style: 'margin-left:auto;color:var(--text-3)' }, icon('chevron-down', 16))))),
     h('div.main',
       h('header.topbar',
@@ -144,8 +144,12 @@ function profileMenu(anchor) {
     { label: 'Change profile photo', icon: 'camera', onClick: () => photoDialog(null, () => { buildShell(); render(); }) },
     { label: 'Change password or PIN', icon: 'key-round', onClick: changePassword },
     'hr',
-    { label: 'Sign out', icon: 'log-out', onClick: signOut },
+    { label: 'Sign out', icon: 'log-out', onClick: confirmSignOut },
   ], { align: 'left' });
+}
+function confirmSignOut() {
+  modal({ title: 'Sign out?', sub: 'You will need your username and password or PIN to get back in.',
+    body: h('div'), footer: (close) => [h('button.btn', { onclick: close }, 'Stay signed in'), h('button.btn.dark', { autofocus: true, onclick: () => { close(); signOut(); } }, icon('log-out', 15), 'Sign out')] });
 }
 async function signOut() { try { await api('auth.logout'); } catch {} state.user = null; showLogin(); }
 
