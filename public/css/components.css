@@ -291,3 +291,15 @@
 .row.between.account { gap: var(--s3); }
 .avatar { border-radius: var(--r-md); }
 @media (max-width: 900px) { .btn, .input, .select { min-height: 40px; } .btn.sm { min-height: 34px; } .tabs button { height: 44px; } }
+
+/* Dashboard */
+@media (min-width: 1101px) { .kpis.hier { grid-template-columns: 1.6fr 1fr 1fr 1fr; } }
+.kpis.hier .kpi:first-child { background: var(--surface-2); }
+.kpis.hier .kpi { padding: var(--s6); }
+.kpi .k-foot:empty { display: none; }
+.card .empty { padding: var(--s8) var(--s6); }
+.card .empty .ico { width: 36px; height: 36px; border-radius: var(--r-md); }
+.card-head h2 { font-size: var(--fs-base); }
+.list-item .owed { font-weight: 600; font-size: var(--fs-sm); margin-right: var(--s2); }
+.grid.main-side, .grid.c2 { align-items: stretch; }
+.card-body .chart { margin-top: var(--s2); }

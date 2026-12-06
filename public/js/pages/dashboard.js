@@ -17,7 +17,7 @@ export default async function () {
   async function load() {
     body.replaceChildren(h('div.sk', { style: 'height:104px;border-radius:8px' }), skeletonBlock(300));
     try {
-      const [o, a] = await Promise.all([api('dashboard.overview', st), api('dashboard.analytics', st)]);
+      const [o, a] = await Promise.all([api('dashboard.overview', st), api('dashboard.analytics', { ...st, range: st.range === 'today' ? 'week' : st.range })]);
       lead.textContent = `${dateShort(o.range.from)} – ${dateShort(o.range.to)}, compared with the previous period`;
       body.replaceChildren(...view(o, a));
     } catch (e) { body.replaceChildren(empty('circle-alert', 'Could not load the dashboard', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
@@ -38,13 +38,13 @@ function view(o, a) {
       { label: 'Ready to collect', value: k.awaitingCollection },
     ], '.hier'),
     h('div.grid.main-side',
-      h('div.card', h('div.card-head', h('h2', 'Money in'), h('span.meta', `${dateShort(o.range.from)} – ${dateShort(o.range.to)}`)), h('div.card-body', lineChart(a.revenue, { height: 240 }))),
+      h('div.card', h('div.card-head', h('h2', o.range.range === 'today' ? 'Money in, last 7 days' : 'Money in'), h('span.meta', `${dateShort(a.revenue[0]?.key || o.range.from)} – ${dateShort(a.revenue.at(-1)?.key || o.range.to)}`)), h('div.card-body', lineChart(a.revenue, { height: 260 }))),
       h('div.card', h('div.card-head', h('h2', 'Ready to collect')),
         list(o.readyForCollection, (x) => h('a.list-item.click', { href: `#/orders/${x.id}` }, h('div.grow', h('div.t.truncate', x.device), h('div.s.truncate', x.customer)), x.balance > 0 ? h('span.num', { style: 'font-weight:600' }, money(x.balance)) : badge('Paid', 'green', true)), empty('check', 'Nothing waiting'))),
     ),
     h('div.grid.c2',
       h('div.card', h('div.card-head', h('h2', 'Recent orders'), h('a.btn.ghost.sm', { href: '#/orders' }, 'All orders', icon('arrow-right', 14))),
-        list(o.recentOrders, (x) => h('a.list-item.click', { href: `#/orders/${x.id}` }, h('div.grow', h('div.t.truncate', x.device), h('div.s.truncate', `${x.customer} · ${ago(x.receivedAt)}`)), statusBadge(x.status)), empty('clipboard-list', 'No orders yet', 'New repairs show up here.', can('orders.write') && h('a.btn.primary', { href: '#/orders/new' }, 'Create the first order')))),
+        list(o.recentOrders, (x) => h('a.list-item.click', { href: `#/orders/${x.id}` }, h('div.grow', h('div.t.truncate', x.device), h('div.s.truncate', `${x.ref} · ${x.customer} · ${ago(x.receivedAt)}`)), x.balance > 0 && x.status !== 'Cancelled' && h('span.num.owed', money(x.balance)), statusBadge(x.status)), empty('clipboard-list', 'No orders yet', 'New repairs show up here.', can('orders.write') && h('a.btn.primary', { href: '#/orders/new' }, 'Create the first order')))),
       h('div.card', h('div.card-head', h('h2', 'Running late'), o.attention.length ? badge(String(o.attention.length), 'red', true) : null),
         list(o.attention, (x) => h('a.list-item.click', { href: `#/orders/${x.id}` }, h('div.grow', h('div.t.truncate', `${x.device}`), h('div.s.truncate', `${x.customer} · ${x.reason}`)), badge('Late', 'red', true)), empty('circle-check', 'All on time')))),
   ];
