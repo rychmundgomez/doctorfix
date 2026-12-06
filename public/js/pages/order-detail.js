@@ -6,6 +6,8 @@ import { money, dateOnly, dateTime, ago, phoneFmt, initials } from '../core/form
 import { statusBadge, payBadge, badge, empty, field, input, select, textarea, moneyInput, setError, formData, errorState } from '../ui/kit.js';
 import { modal, toast, menu, confirmDialog } from '../ui/overlay.js';
 import { printOrder } from '../ui/print.js';
+import { photosCard } from '../ui/photos.js';
+import { blankDraft } from './order-new.js';
 import { query, go } from '../main.js';
 
 const FLOW = ['Received', 'In Progress', 'Ready for Collection', 'Collected'];
@@ -76,7 +78,21 @@ export default async function ({ params, query: q }) {
     const notes = h('div.card', h('div.card-head', h('h2', 'Notes'), can('orders.notes') || can('orders.write') ? h('button.btn.sm', { onclick: addNote }, icon('plus', 14), 'Add') : null),
       d.notes.length ? h('div.list', d.notes.map((n) => h('div.list-item', { style: 'align-items:flex-start' }, h('div.grow', h('div', n.summary), h('div.s', `${n.userName} · ${ago(n.at)}`))))) : empty('message-square', 'No notes yet'));
 
-    const left = [repair, billCard, timeline];
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const underWarranty = !tech && o.status === 'Collected' && o.warrantyExpiry && o.warrantyExpiry.slice(0, 10) >= todayIso;
+    const returnBack = () => {
+      const dr = blankDraft();
+      dr.step = 1; dr.returnOfId = o.id;
+      dr.customer = { id: c.id, name: c.name, phone: c.phone };
+      Object.assign(dr.device, { category: o.deviceCategory || 'Phone', brand: o.brand, model: o.model, imei: o.imei || '', colour: o.colour || '' });
+      dr.repair.reportedProblem = `Warranty return of ${o.ref}: `; dr.repair.estimatedCost = '0';
+      try { sessionStorage.setItem('df-order-draft-v2', JSON.stringify(dr)); } catch {}
+      go('orders/new');
+    };
+    const warrantyBox = underWarranty ? h('div.notice.blue', icon('shield-check', 18), h('div.grow', `Under warranty until ${dateOnly(o.warrantyExpiry)}.`), can('orders.write') && h('button.btn.sm', { onclick: returnBack }, 'Log warranty return'))
+      : o.returnOfId ? h('div.notice', icon('rotate-ccw', 18), 'This is a warranty return. ', h('a', { href: `#/orders/${o.returnOfId}` }, 'View the original order')) : null;
+    const photos = photosCard(o.id, { canAdd: can('orders.status') && o.status !== 'Cancelled', canRemove: can('orders.write') });
+    const left = [warrantyBox, repair, photos, billCard, timeline].filter(Boolean);
     const right = [];
     if (!tech) {
       right.push(h('div.card', h('div.card-head', h('h2', 'Customer'), h('a.btn.ghost.sm', { href: `#/customers/${c.id}` }, 'Profile', icon('arrow-right', 14))),

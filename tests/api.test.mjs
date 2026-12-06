@@ -310,3 +310,23 @@ test('public tracking: order number plus phone shows status only; wrong phone is
   assert.equal((await call('track.lookup', { ref: o.ref, phone: '0200000000' }, { as: '' })).status, 404);
   assert.equal((await call('track.lookup', { ref: o.ref, phone: '' }, { as: '' })).status, 400);
 });
+
+test('photos, alerts, closing summary and warranty return link', async () => {
+  const list = await call('orders.list', { status: 'All', pageSize: 5 });
+  const o = list.data.items[0];
+  const jpg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  const added = await call('photos.add', { orderId: o.id, kind: 'before', data: jpg });
+  ok(added);
+  assert.equal((await call('photos.add', { orderId: o.id, kind: 'after', data: 'data:image/png;base64,AAAA' })).status, 400);
+  assert.equal((await call('photos.list', { orderId: o.id })).data.items.length, 1);
+  ok(await call('photos.remove', { id: added.data.id }));
+  assert.equal((await call('photos.list', { orderId: o.id })).data.items.length, 0);
+  const a = await call('dashboard.alerts');
+  ok(a); assert.equal(typeof a.data.total, 'number');
+  const c = await call('dashboard.closing');
+  ok(c); assert.match(c.data.text, /closing/); assert.equal(typeof c.data.collected, 'number');
+  const full = await call('orders.get', { id: o.id });
+  const ret = await call('orders.create', { customer: { id: full.data.customer.id }, device: { category: 'Phone', brand: 'Tecno', model: 'Spark 10' }, repair: { reportedProblem: 'Same fault again', estimatedCost: 0 }, returnOfId: o.id });
+  ok(ret);
+  assert.equal((await call('orders.get', { id: ret.data.id })).data.order.returnOfId, o.id);
+});

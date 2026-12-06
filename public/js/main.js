@@ -129,6 +129,7 @@ function buildShell() {
         h('button.btn.ghost.icon-only.menu-btn', { 'aria-label': 'Open menu', onclick: () => { app.classList.add('drawer-open'); app.append(h('div.scrim', { onclick: () => { app.classList.remove('drawer-open'); $('.scrim')?.remove(); } })); } }, icon('menu')),
         crumbEl, h('div.spacer'),
         can('customers.view') || can('orders.view') ? h('button.search-trigger', { 'aria-label': 'Search', onclick: openSearch }, icon('search', 16), h('span', 'Search orders, customers…'), h('kbd', navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K')) : null,
+        can('orders.view') ? bellBtn() : null,
         h('button.btn.ghost.icon-only', { 'aria-label': 'Toggle dark mode', title: 'Toggle dark mode', onclick: () => { setTheme(isDark() ? 'light' : 'dark'); render(); } }, icon('moon', 18)),
         h('button.top-user', { 'aria-label': 'Account menu', onclick: (e) => profileMenu(e.currentTarget) }, avatar(u), h('b.truncate', u.name), icon('chevron-down', 16)),
         can('orders.write') ? h('a.btn.primary', { href: '#/orders/new' }, icon('plus', 16), h('span', 'New order')) : null),
@@ -137,6 +138,25 @@ function buildShell() {
       tabEl));
   shell = app;
   mount(root, h('a.skip', { href: '#main-content' }, 'Skip to content'), app);
+}
+
+// Alerts bell: late jobs, jobs waiting for pickup, parts running low. Refreshes every few minutes.
+let bellTimer;
+function bellBtn() {
+  const badge = h('span.bell-badge', { hidden: true });
+  const btn = h('button.btn.ghost.icon-only.bell', { 'aria-label': 'Alerts', title: 'Alerts' }, icon('bell', 18), badge);
+  let data = null;
+  const refresh = async () => { try { data = await api('dashboard.alerts'); badge.textContent = data.total > 9 ? '9+' : String(data.total); badge.hidden = !data.total; } catch { /* quiet */ } };
+  refresh(); clearInterval(bellTimer); bellTimer = setInterval(() => { if (state.user && document.visibilityState === 'visible') refresh(); }, 300000);
+  btn.addEventListener('click', async () => {
+    await refresh();
+    const d = data || { late: [], waiting: [], low: [], total: 0 };
+    const row = (ic, title, sub, href) => h('a.alert-row', { href }, h('span.chip.' + (ic === 'package' ? 'sun' : ic === 'clock' ? 'rose' : 'leaf'), icon(ic, 16)), h('span', h('b', title), h('small', sub)));
+    const items = [...d.late.map((x) => row('clock', x.ref, x.text, `#/orders/${x.id}`)), ...d.waiting.map((x) => row('clipboard-check', x.ref, x.text, `#/orders/${x.id}`)), ...d.low.map((x) => row('package', x.name, `${x.qty} left (min ${x.minQty})`, '#/inventory'))];
+    modal({ title: 'Alerts', sub: d.total ? `${d.total} need attention` : 'Nothing needs attention', body: items.length ? h('div.alert-list', items) : h('div.muted', 'No late jobs, no phones waiting for pickup, and stock levels are fine.'), footer: (close) => [h('button.btn', { onclick: close }, 'Close')] });
+    document.querySelector('.alert-list')?.addEventListener('click', () => document.querySelector('.overlay')?.remove());
+  });
+  return btn;
 }
 
 function profileMenu(anchor) {
@@ -176,7 +196,7 @@ function showLogin(note) {
   const eye = h('button.btn.ghost.icon-only.sm', { type: 'button', 'aria-label': 'Show password or PIN', style: 'position:absolute;right:5px;top:5px', onclick: () => { const s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eye-off' : 'eye', 16)); } }, icon('eye', 16));
   document.title = 'Sign in · DoctorFix';
   mount(root, h('div.login',
-    h('aside.login-side', h('div.login-gear', gearArt()), h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Instant Phone Repairs' }), h('p.login-tag', 'Instant phone repairs')),
+    h('aside.login-side', h('div.login-gear', gearArt()), h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Premium Phone Repairs' }), h('p.login-tag', 'Premium phone repairs')),
     h('main.login-main', h('div.login-col',
       h('div.login-spin', gearArt('dark')), h('div.login-head', h('h1', 'Sign in'), h('p', 'Use your username and your password or PIN.')),
       h('form', { onsubmit: async (e) => {
@@ -186,7 +206,7 @@ function showLogin(note) {
         try { const r = await api('auth.login', { username: user.value.trim(), password: pass.value }); state.user = r.user; const sp = splash(r.user.name); await boot(); sp.finish(); }
         catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = 'Sign in'; pass.value = ''; pass.focus(); }
       } }, h('div.field', user), h('div.field', h('div', { style: 'position:relative' }, pass, eye)), err, btn),
-      h('div.foot', h('span', 'DoctorFix Instant Phone Repairs'), h('span', 'Authorised staff only'))))));
+      h('div.foot', h('span', 'DoctorFix Premium Phone Repairs'), h('span', 'Authorised staff only'))))));
 }
 
 // After sign-in: a gear and its screws turn while the app loads underneath, then it fades away.
@@ -243,6 +263,9 @@ window.addEventListener('hashchange', render);
   window.addEventListener('orientationchange', () => { measure(); setTimeout(refresh, 120); });
   screen.orientation?.addEventListener?.('change', () => setTimeout(refresh, 120));
 }
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+window.addEventListener('offline', () => toast('You are offline. Changes will not save until you reconnect.', 'err'));
+window.addEventListener('online', () => toast('Back online'));
 window.addEventListener('df:signedout', () => showLogin('Your session has expired. Please sign in again.'));
 document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && state.user) { e.preventDefault(); openSearch(); } });
 window.addEventListener('beforeprint', () => document.body.classList.add('printing'));
