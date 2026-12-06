@@ -3,9 +3,10 @@ import { h, icon } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { money, moneyShort, num, ago, dateShort } from '../core/format.js';
 import { empty, skeletonBlock } from '../ui/kit.js';
+import { weekPicker } from '../ui/weekpicker.js';
 import { trendChart, miniBars, bubbles, sparkline } from '../ui/charts.js';
 
-const RANGES = [['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['year', 'This year']];
+const RANGES = [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['custom', 'Custom']];
 const STATUS_COLOUR = { Received: 'var(--c5)', 'In Progress': 'var(--c2)', 'Ready for Collection': 'var(--c3)', Collected: 'var(--c6)', Cancelled: 'var(--c1)' };
 const METHOD_COLOUR = ['var(--c3)', 'var(--c0)', 'var(--c2)', 'var(--c5)', 'var(--c4)', 'var(--c6)'];
 const sum = (a) => a.reduce((s, x) => s + x, 0);
@@ -14,15 +15,20 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC'
 const dayLabel = (k) => (k.length === 10 ? [DAY.format(new Date(`${k}T00:00:00Z`)), String(+k.slice(8))] : k.length === 7 ? [new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' }).format(new Date(`${k}-01T00:00:00Z`)), k.slice(0, 4)] : [k, '']);
 
 export default async function () {
-  const st = { range: 'month' };
+  const st = { range: 'month', from: '', to: '' };
   const body = h('div.dash');
-  const pick = h('select.select.range', { 'aria-label': 'Period', onchange: (e) => { st.range = e.target.value; load(); } }, RANGES.map(([k, l]) => h('option', { value: k, selected: k === st.range }, l)));
-  const head = h('div.page-head', h('div', h('h1', 'Dashboard')), h('div.showing', h('span', 'Showing data for'), pick));
+  const seg = h('div.seg', { role: 'group', 'aria-label': 'Period' }, RANGES.map(([k, l]) => h('button', { type: 'button', 'aria-pressed': String(k === st.range), onclick: () => { st.range = k; sync(); if (k !== 'custom') load(); else if (st.from && st.to) load(); } }, l)));
+  const from = h('input.input', { type: 'date', 'aria-label': 'From' }), to = h('input.input', { type: 'date', 'aria-label': 'To' });
+  const custom = h('div.custom-range', { hidden: true }, from, h('span', 'to'), to, h('button.btn.sm.dark', { type: 'button', onclick: () => { st.from = from.value; st.to = to.value; if (st.from && st.to) load(); } }, 'Apply'));
+  const sync = () => { [...seg.children].forEach((b, i) => b.setAttribute('aria-pressed', String(RANGES[i][0] === st.range))); custom.hidden = st.range !== 'custom'; };
+  const head = h('div.page-head', h('div', h('h1', 'Dashboard')), h('div.showing', h('span', 'Showing data for'), seg, custom));
+  const pickWeek = (f, t) => { st.range = 'custom'; st.from = f; st.to = t; from.value = f; to.value = t; sync(); load(); };
   async function load() {
     body.replaceChildren(h('div.sk', { style: 'height:420px;border-radius:16px;grid-column:1/-1' }), skeletonBlock(300));
     try {
-      const [o, a] = await Promise.all([api('dashboard.overview', st), api('dashboard.analytics', { ...st, range: st.range === 'today' ? 'week' : st.range })]);
-      body.replaceChildren(...view(o, a, st.range));
+      const q = st.range === 'custom' ? { range: 'custom', from: st.from, to: st.to } : { range: st.range };
+      const [o, a] = await Promise.all([api('dashboard.overview', q), api('dashboard.analytics', { ...q, range: q.range === 'today' ? 'week' : q.range })]);
+      body.replaceChildren(...view(o, a, st, pickWeek));
     } catch (e) { body.replaceChildren(empty('circle-alert', 'Could not load the dashboard', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
   }
   load();
@@ -33,14 +39,15 @@ function stat(label, value, tone, series, foot) {
   return h('div.card.stat', h('div.stat-main', h('div.stat-label', label), h('div.stat-value.num', h('span.chip.' + tone, icon(tone === 'rose' ? 'clock' : tone === 'sun' ? 'clipboard-list' : 'banknote', 18)), value), foot && h('div.stat-foot', foot)), miniBars(series, { color: `var(--tone-${tone})` }));
 }
 
-function view(o, a, range) {
+function view(o, a, st, pickWeek) {
+  const range = st.range;
   const k = o.kpis;
   const vol = a.volume.map((x) => x.value), rev = a.revenue.map((x) => x.value);
   const prev = k.collectedChange != null && k.collectedChange > -100 ? k.collected / (1 + k.collectedChange / 100) : null;
   const statusCounts = Object.fromEntries(a.statusDistribution.map((x) => [x.status, x.count]));
   const methods = a.paymentBreakdown.filter((x) => x.total > 0).sort((p, q) => q.total - p.total).map((x, i) => ({ label: x.method, value: x.total, color: METHOD_COLOUR[i % 6] }));
   const billed = k.collected + k.outstanding, paidPct = billed > 0 ? Math.round((k.collected / billed) * 100) : 0;
-  const rangeLabel = { today: 'today', week: 'this week', month: 'this month', year: 'this year' }[range];
+  const rangeLabel = { today: 'today', week: 'this week', month: 'this month', year: 'this year' }[range] || `${st.from} to ${st.to}`;
 
   const trend = h('div.card.trend-card',
     h('div.card-title', `Money in ${rangeLabel}`),
@@ -66,5 +73,13 @@ function view(o, a, range) {
     h('div.col-run', runCard, progress),
     history,
     recap,
+    weekPicker({ from: range === 'custom' ? st.from : '', to: range === 'custom' ? st.to : '', onPick: pickWeek }),
+    jobList('Ready to collect', 'package', o.readyForCollection, (x) => `${x.device} · ${ago(x.completedAt || x.receivedAt)}`, 'Nothing waiting for pickup'),
+    jobList('Running late', 'clock', o.attention, (x) => x.reason, 'No late or stuck jobs'),
   ];
+}
+
+function jobList(title, ic, items = [], sub, none) {
+  return h('div.card.joblist', h('div.card-head', h('h2', title), items.length > 0 && h('span.count', String(items.length))),
+    items.length ? h('div.hlist', items.slice(0, 5).map((x) => h('a.hrow', { href: `#/orders/${x.id}` }, h('span.ht', h('b', x.customer), h('small', sub(x))), h('span.hw', x.ref || '')))) : empty(ic, none));
 }

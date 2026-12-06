@@ -6,6 +6,7 @@ import { api } from './core/api.js';
 import { state, can } from './core/state.js';
 import { initials } from './core/format.js';
 import { toast, menu, modal } from './ui/overlay.js';
+import { avatar, photoDialog } from './ui/photo.js';
 import { openSearch } from './ui/search.js';
 import { secretInput } from './ui/secret.js';
 
@@ -121,14 +122,14 @@ function buildShell() {
       h('div.sidebar-foot',
         h('button.rail-btn.collapse-btn', { type: 'button', title: collapsed ? 'Show names' : 'Hide names', onclick: (e) => { app.classList.toggle('collapsed'); const c = app.classList.contains('collapsed'); e.currentTarget.title = c ? 'Show names' : 'Hide names'; e.currentTarget.querySelector('.label').textContent = c ? 'Show names' : 'Hide names'; try { localStorage.setItem('df-collapsed', c ? '1' : '0'); } catch {} } }, icon('panel-left', 20), h('span.label', collapsed ? 'Show names' : 'Hide names')),
         h('button.rail-btn.rail-logout', { type: 'button', title: 'Sign out', onclick: signOut }, icon('log-out', 20), h('span.label', 'Sign out')),
-        h('button.user-chip', { onclick: (e) => profileMenu(e.currentTarget) }, h('div.avatar', initials(u.name)), h('div.who', h('b.truncate', u.name), h('span', u.role)), h('span.chev', { style: 'margin-left:auto;color:var(--text-3)' }, icon('chevron-down', 16))))),
+        h('button.user-chip', { onclick: (e) => profileMenu(e.currentTarget) }, avatar(u), h('div.who', h('b.truncate', u.name), h('span', u.role)), h('span.chev', { style: 'margin-left:auto;color:var(--text-3)' }, icon('chevron-down', 16))))),
     h('div.main',
       h('header.topbar',
         h('button.btn.ghost.icon-only.menu-btn', { 'aria-label': 'Open menu', onclick: () => { app.classList.add('drawer-open'); app.append(h('div.scrim', { onclick: () => { app.classList.remove('drawer-open'); $('.scrim')?.remove(); } })); } }, icon('menu')),
         crumbEl, h('div.spacer'),
         can('customers.view') || can('orders.view') ? h('button.search-trigger', { 'aria-label': 'Search', onclick: openSearch }, icon('search', 16), h('span', 'Search orders, customers…'), h('kbd', navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K')) : null,
         h('button.btn.ghost.icon-only', { 'aria-label': 'Toggle dark mode', title: 'Toggle dark mode', onclick: () => { setTheme(isDark() ? 'light' : 'dark'); render(); } }, icon('moon', 18)),
-        h('button.top-user', { 'aria-label': 'Account menu', onclick: (e) => profileMenu(e.currentTarget) }, h('div.avatar', initials(u.name)), h('b.truncate', u.name), icon('chevron-down', 16)),
+        h('button.top-user', { 'aria-label': 'Account menu', onclick: (e) => profileMenu(e.currentTarget) }, avatar(u), h('b.truncate', u.name), icon('chevron-down', 16)),
         can('orders.write') ? h('a.btn.primary', { href: '#/orders/new' }, icon('plus', 16), h('span', 'New order')) : null),
       can('orders.write') ? h('a.fab', { href: '#/orders/new', 'aria-label': 'New order' }, icon('plus', 24)) : null,
       (view = h('main', { id: 'main-content', tabindex: '-1', style: 'outline:none' })),
@@ -140,6 +141,7 @@ function buildShell() {
 function profileMenu(anchor) {
   menu(anchor, [
     { head: `Signed in as ${state.user.username}` },
+    { label: 'Change profile photo', icon: 'camera', onClick: () => photoDialog(null, () => { buildShell(); render(); }) },
     { label: 'Change password or PIN', icon: 'key-round', onClick: changePassword },
     'hr',
     { label: 'Sign out', icon: 'log-out', onClick: signOut },
@@ -169,9 +171,9 @@ function showLogin(note) {
   const eye = h('button.btn.ghost.icon-only.sm', { type: 'button', 'aria-label': 'Show password or PIN', style: 'position:absolute;right:5px;top:5px', onclick: () => { const s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eye-off' : 'eye', 16)); } }, icon('eye', 16));
   document.title = 'Sign in · DoctorFix';
   mount(root, h('div.login',
-    h('aside.login-side', h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Instant Phone Repairs' }), h('div.login-gear', gearArt())),
+    h('aside.login-side', h('div.login-gear', gearArt()), h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Instant Phone Repairs' }), h('p.login-tag', 'Instant phone repairs')),
     h('main.login-main', h('div.login-col',
-      h('div.login-head', h('h1', 'Sign in'), h('p', 'Use your username and your password or PIN.')),
+      h('div.login-spin', gearArt('dark')), h('div.login-head', h('h1', 'Sign in'), h('p', 'Use your username and your password or PIN.')),
       h('form', { onsubmit: async (e) => {
         e.preventDefault();
         if (!user.value.trim() || !pass.value) { err.textContent = 'Enter your username and password or PIN.'; return; }

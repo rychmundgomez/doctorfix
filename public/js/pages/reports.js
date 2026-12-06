@@ -2,13 +2,16 @@
 import { h, icon } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { money, dateOnly, num, downloadCsv, today } from '../core/format.js';
-import { pageHead, kpiStrip, table, empty, badge, input } from '../ui/kit.js';
-import { lineChart, hbars, barChart } from '../ui/charts.js';
+import { pageHead, kpiStrip, table, pagedTable, empty, badge, input } from '../ui/kit.js';
+import { trendChart, hbars, barChart } from '../ui/charts.js';
 
 const TABS = [['sales', 'Sales'], ['repairs', 'Repairs'], ['financial', 'Financial'], ['inventory', 'Inventory']];
 const RANGES = [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['custom', 'Custom']];
+const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
+const MON = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
+const dayLabel = (k) => (k.length === 10 ? [DAY.format(new Date(`${k}T00:00:00Z`)), String(+k.slice(8))] : k.length === 7 ? [MON.format(new Date(`${k}-01T00:00:00Z`)), k.slice(0, 4)] : [k, '']);
 const card = (title, ...body) => h('div.card', h('div.card-head', h('h2', title)), h('div.card-body', ...body));
-const tableCard = (title, cols, rows, emptyText) => h('div.card', h('div.card-head', h('h2', title)), rows.length ? table({ columns: cols, rows }) : empty('inbox', emptyText || 'No data in this period'));
+const tableCard = (title, cols, rows, emptyText) => h('div.card', h('div.card-head', h('h2', title)), rows.length ? pagedTable({ columns: cols, rows }, 8) : empty('inbox', emptyText || 'No data in this period'));
 
 export default async function () {
   const st = { tab: 'sales', range: 'month', from: '', to: '' };
@@ -33,7 +36,7 @@ export default async function () {
       exportRows = [['Group', 'Name', 'Orders', 'Invoiced', 'Collected'], ...['byService', 'byBrand', 'byTechnician'].flatMap((g) => r[g].map((x) => [g.slice(2), x.key, x.count, x.invoiced, x.collected]))];
       const cols = (l) => [{ label: l, render: (x) => x.key }, { label: 'Orders', right: true, render: (x) => h('span.num', x.count) }, { label: 'Invoiced', right: true, render: (x) => h('span.num', money(x.invoiced)) }, { label: 'Collected', right: true, render: (x) => h('span.num', money(x.collected)) }];
       return [period, kpiStrip([{ label: 'Invoiced', value: r.totals.invoiced, format: 'money', foot: 'orders received' }, { label: 'Collected', value: r.totals.collected, format: 'money', foot: 'cash in, net of refunds' }, { label: 'Orders', value: r.totals.orders }, { label: 'Average order', value: r.totals.orders ? r.totals.invoiced / r.totals.orders : 0, format: 'money' }]),
-        card('Collected over time', lineChart(r.daily.map((x) => ({ key: x.key, value: x.collected })), { height: 240 })),
+        card('Collected over time', trendChart(r.daily.map((x) => ({ key: x.key, value: x.collected })), { height: 260, label: dayLabel })),
         h('div.grid.c2', tableCard('By service', cols('Service'), r.byService), tableCard('By brand', cols('Brand'), r.byBrand)), tableCard('By technician', cols('Technician'), r.byTechnician),
         note('Invoiced = value of orders received in the period (cancelled excluded). Collected = payments received minus refunds, by payment date.')];
     }

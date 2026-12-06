@@ -101,6 +101,19 @@ export function pager(p, go) {
       h('button.btn.sm', { disabled: p.page >= p.pages, onclick: () => go(p.page + 1) }, 'Next', icon('chevron-right', 14))));
 }
 
+// Client-side paging for lists that arrive whole. render(slice) returns the node for one page.
+export function paged(items, render, size = 8) {
+  const box = h('div'); let page = 1;
+  const draw = () => {
+    const pages = Math.max(1, Math.ceil(items.length / size)); page = Math.min(page, pages);
+    const slice = items.slice((page - 1) * size, page * size);
+    box.replaceChildren(render(slice), items.length > size ? pager({ page, pages, pageSize: size, total: items.length }, (p) => { page = p; draw(); }) : '');
+  };
+  draw();
+  return box;
+}
+export const pagedTable = (opts, size = 8) => paged(opts.rows, (rows) => table({ ...opts, rows }), size);
+
 // Async region: shows a skeleton, then renders; supports reload
 export function region(loader, render, { skeleton = () => skeletonRows(6, 4) } = {}) {
   const box = h('div');
