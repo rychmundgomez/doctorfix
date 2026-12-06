@@ -58,7 +58,7 @@ export default async function () {
     const wt = field('Technician profile', tech, { hint: 'Technicians only see jobs assigned to this profile' });
     const sync = () => { wt.hidden = role.value !== 'technician'; }; role.addEventListener('change', sync); sync();
     const sec = secretInput({ type: u?.credentialType || 'password', label: u ? 'Reset' : '', required: !u });
-    const f = h('form', { onsubmit: (e) => e.preventDefault() }, h('div.form-grid', field('Full name', input({ name: 'name', value: u?.name || '', autocomplete: 'name' })), field('Username', input({ name: 'username', value: u?.username || '', disabled: !!u, autocapitalize: 'none' })), field('Role', role, { full: true }), wt, sec,
+    const f = h('form', { onsubmit: (e) => e.preventDefault() }, h('div.form-grid', field('Full name', input({ name: 'name', value: u?.name || '', autocomplete: 'name' })), field('Username', input({ name: 'username', value: u?.username || '', autocapitalize: 'none', autocomplete: 'username' })), field('Role', role, { full: true }), wt, sec,
       u && !self && h('label.row', { style: 'gap:10px;grid-column:1/-1' }, toggle('active', u.active !== 'no'), 'Account active'), u?.locked && h('label.row', { style: 'gap:10px;grid-column:1/-1' }, toggle('unlock', false), 'Unlock this account')));
     const err = h('div.error', { role: 'alert' }); f.append(err);
     const save = async (e) => {

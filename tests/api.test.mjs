@@ -359,3 +359,25 @@ test('profile photo is served as a short image link to signed-in users only', as
   assert.equal(r.status, 200); assert.equal(r.headers.get('Content-Type'), 'image/jpeg');
   assert.equal((await get('')).status, 401);
 });
+
+test('admin can rename accounts (own and others); duplicates and bad names are refused; renamed owner can still sign in', async () => {
+  await call('auth.login', { username: 'owner', password: '2468' });
+  const users = (await call('users.list')).data.items;
+  const me = users.find((u) => u.username === 'owner');
+  const other = await call('users.create', { username: 'rename.me', name: 'Rename Me', role: 'manager', secret: 'Secret1234', credentialType: 'password' });
+  ok(other, 'create');
+  const upd = (u, username, extra = {}) => call('users.update', { id: u.id, name: u.name, role: u.role, active: u.active !== 'no', technicianId: u.technicianId || '', username, ...extra });
+  const oid = other.data.id;
+  assert.equal((await upd({ id: oid, name: 'Rename Me', role: 'manager' }, 'owner')).status, 409);
+  assert.equal((await upd({ id: oid, name: 'Rename Me', role: 'manager' }, 'a b')).status, 400);
+  ok(await upd({ id: oid, name: 'Rename Me', role: 'manager' }, 'Renamed.User'), 'rename other');
+  assert.equal((await call('auth.login', { username: 'renamed.user', password: 'Secret1234' }, { as: '' })).status, 200);
+  assert.equal((await call('auth.login', { username: 'rename.me', password: 'Secret1234' }, { as: '' })).status, 401);
+  // the built-in owner renames themself: new name works, old name stops working, session stays valid
+  ok(await upd(me, 'boss'), 'rename owner');
+  assert.equal((await call('auth.me')).data.user.username, 'boss');
+  { const r = await call('auth.login', { username: 'boss', password: '2468' }, { as: '' }); assert.equal(r.status, 200, JSON.stringify(r)); }
+  assert.equal((await call('auth.login', { username: 'owner', password: '2468' }, { as: '' })).status, 401);
+  const names = (await call('users.list')).data.items.map((u) => u.username);
+  assert.equal(names.includes('owner'), false); assert.equal(names.includes('boss'), true);
+});
