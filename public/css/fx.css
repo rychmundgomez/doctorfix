@@ -1,0 +1,60 @@
+/* Effects layer: elevation, stagger, chart motion, page transitions, magnetic hover. Loaded last; nothing here changes layout. */
+:root {
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --elev-1: 0 1px 1px rgba(10, 48, 34, .04), 0 2px 4px rgba(10, 48, 34, .04), 0 6px 12px rgba(10, 48, 34, .04);
+  --elev-2: 0 1px 2px rgba(10, 48, 34, .05), 0 4px 8px rgba(10, 48, 34, .06), 0 12px 24px rgba(10, 48, 34, .08), 0 24px 48px rgba(10, 48, 34, .06);
+  --elev-3: 0 2px 4px rgba(10, 48, 34, .06), 0 8px 16px rgba(10, 48, 34, .08), 0 24px 40px rgba(10, 48, 34, .12), 0 48px 80px rgba(10, 48, 34, .10);
+}
+:root[data-theme='dark'] { --elev-1: 0 1px 2px rgba(0, 0, 0, .3), 0 6px 12px rgba(0, 0, 0, .25); --elev-2: 0 4px 8px rgba(0, 0, 0, .35), 0 16px 32px rgba(0, 0, 0, .35); --elev-3: 0 8px 16px rgba(0, 0, 0, .4), 0 32px 64px rgba(0, 0, 0, .5); }
+
+/* layered elevation: cards rest at 1, lift to 2 on hover when clickable, overlays sit at 3 */
+.card, .kpi, .stat { box-shadow: var(--elev-1); transition: box-shadow 260ms var(--ease-expo), transform 260ms var(--ease-expo); }
+a.card:hover, .card.click:hover, .kpi:hover, .stat:hover, .list-item.click:hover { box-shadow: var(--elev-2); }
+.kpi:hover, .stat:hover { transform: translateY(-2px); }
+.modal, .drawer, .palette, .menu, .popover, .combo-list { box-shadow: var(--elev-3); }
+.weekpick { box-shadow: var(--elev-3); }
+
+/* staggered entrance (indices are set by fx.js) */
+[data-fx] { animation: fx-rise 520ms var(--ease-expo) backwards; animation-delay: calc(min(var(--i, 0), 14) * 45ms); }
+@keyframes fx-rise { from { opacity: 0; transform: translateY(14px) scale(0.985); } }
+tr[data-fx] { animation-name: fx-fade; } @keyframes fx-fade { from { opacity: 0; transform: translateX(-8px); } }
+
+/* chart motion */
+.tcol { transform-box: fill-box; transform-origin: 50% 100%; animation: fx-grow 700ms var(--ease-expo) backwards; }
+svg.trend-bars rect, .tcol { animation-delay: calc(var(--k, 0) * 35ms); }
+.minibars rect { transform-box: fill-box; transform-origin: 50% 100%; animation: fx-grow 650ms var(--ease-expo) backwards; }
+.minibars rect:nth-child(2) { animation-delay: 40ms; } .minibars rect:nth-child(3) { animation-delay: 80ms; } .minibars rect:nth-child(4) { animation-delay: 120ms; } .minibars rect:nth-child(5) { animation-delay: 160ms; } .minibars rect:nth-child(6) { animation-delay: 200ms; } .minibars rect:nth-child(7) { animation-delay: 240ms; } .minibars rect:nth-child(8) { animation-delay: 280ms; } .minibars rect:nth-child(9) { animation-delay: 320ms; }
+@keyframes fx-grow { from { transform: scaleY(0); opacity: 0; } }
+.bubbles .bub { transform-box: fill-box; transform-origin: center; animation: fx-pop 700ms var(--ease-spring) backwards; }
+.bubbles .bub:nth-child(2) { animation-delay: 120ms; } .bubbles .bub:nth-child(3) { animation-delay: 240ms; }
+@keyframes fx-pop { from { transform: scale(0); opacity: 0; } }
+.hbar .track i, .pbar i { transform-origin: left; animation: fx-bar 900ms var(--ease-expo) 150ms backwards; }
+@keyframes fx-bar { from { transform: scaleX(0); } }
+.tdot { animation: fx-dot 500ms var(--ease-spring) 900ms backwards; } @keyframes fx-dot { from { r: 0; } }
+svg circle[stroke-dasharray] { animation: fx-ring 1000ms var(--ease-expo) backwards; } @keyframes fx-ring { from { stroke-dashoffset: 400; } }
+
+/* skeleton screens: calmer shimmer */
+.sk { background: linear-gradient(100deg, var(--surface-3) 30%, color-mix(in srgb, var(--surface) 70%, var(--surface-3)) 50%, var(--surface-3) 70%); background-size: 250% 100%; animation: fx-shimmer 1.6s ease-in-out infinite; }
+@keyframes fx-shimmer { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+
+/* smooth page transitions (View Transitions API; falls back to the entrance animation) */
+::view-transition-old(root) { animation: fx-out 160ms ease-in both; }
+::view-transition-new(root) { animation: fx-in 320ms var(--ease-expo) both; }
+@keyframes fx-out { to { opacity: 0; transform: translateY(-6px); } } @keyframes fx-in { from { opacity: 0; transform: translateY(10px); } }
+.sidebar { view-transition-name: vt-side; } .topbar { view-transition-name: vt-top; } .tabbar { view-transition-name: vt-tabs; } .fab { view-transition-name: vt-fab; }
+::view-transition-group(vt-side), ::view-transition-group(vt-top), ::view-transition-group(vt-tabs), ::view-transition-group(vt-fab), ::view-transition-old(vt-side), ::view-transition-new(vt-side), ::view-transition-old(vt-top), ::view-transition-new(vt-top), ::view-transition-old(vt-tabs), ::view-transition-new(vt-tabs), ::view-transition-old(vt-fab), ::view-transition-new(vt-fab) { animation: none; }
+
+/* magnetic buttons (fx.js sets --mx/--my on fine pointers only) */
+.mag { transition: transform 220ms var(--ease-spring); transform: translate(var(--mx, 0), var(--my, 0)); }
+
+/* nav micro-interaction */
+.nav a .icon, .tabbar a .icon { transition: transform 240ms var(--ease-spring); }
+.nav a:hover .icon { transform: scale(1.12) rotate(-4deg); }
+.nav a:active .icon { transform: scale(0.94); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-fx], .tcol, .minibars rect, .bubbles .bub, .hbar .track i, .pbar i, .tdot { animation: none !important; }
+  .mag { transform: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}
