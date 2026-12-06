@@ -192,11 +192,11 @@ function showLogin(note) {
   const user = h('input.input', { name: 'username', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: false, enterkeyhint: 'next', 'aria-label': 'Username', placeholder: 'Username' });
   const pass = h('input.input', { name: 'password', type: 'password', autocomplete: 'current-password', enterkeyhint: 'go', 'aria-label': 'Password or PIN', placeholder: 'Password or PIN' });
   const err = h('div.err', { role: 'alert' }, note || '');
-  const btn = h('button.btn.dark.lg.block', { type: 'submit' }, 'Sign in');
-  const eye = h('button.btn.ghost.icon-only.sm', { type: 'button', 'aria-label': 'Show password or PIN', style: 'position:absolute;right:5px;top:5px', onclick: () => { const s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eye-off' : 'eye', 16)); } }, icon('eye', 16));
+  const btn = h('button.btn.dark.lg.block.signin', { type: 'submit' }, 'Sign in');
+  const eye = h('button.btn.ghost.icon-only.sm', { type: 'button', 'aria-label': 'Show password or PIN', onclick: () => { const s = pass.type === 'password'; pass.type = s ? 'text' : 'password'; eye.replaceChildren(icon(s ? 'eye-off' : 'eye', 16)); } }, icon('eye', 16));
   document.title = 'Sign in · DoctorFix';
   mount(root, h('div.login',
-    h('aside.login-side', h('div.login-gear', gearArt()), h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Premium Phone Repairs' }), h('p.login-tag', 'Premium phone repairs')),
+    h('aside.login-side', h('div.login-gear', gearArt()), h('img', { src: '/assets/brand/logo-white.png', alt: 'DoctorFix Premium Phone Repairs' })),
     h('main.login-main', h('div.login-col',
       h('div.login-spin', gearArt('dark')), h('div.login-head', h('h1', 'Sign in'), h('p', 'Use your username and your password or PIN.')),
       h('form', { onsubmit: async (e) => {
@@ -205,7 +205,7 @@ function showLogin(note) {
         btn.disabled = true; btn.textContent = 'Signing in…'; err.textContent = '';
         try { const r = await api('auth.login', { username: user.value.trim(), password: pass.value }); state.user = r.user; const sp = splash(r.user.name); await boot(); sp.finish(); }
         catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = 'Sign in'; pass.value = ''; pass.focus(); }
-      } }, h('div.field', user), h('div.field', h('div', { style: 'position:relative' }, pass, eye)), err, btn),
+      } }, h('div.field', h('div.lf', icon('user', 18), user)), h('div.field', h('div.lf', icon('lock', 18), pass, eye)), err, btn),
       h('div.foot', h('span', 'DoctorFix Premium Phone Repairs'), h('span', 'Authorised staff only'))))));
 }
 
