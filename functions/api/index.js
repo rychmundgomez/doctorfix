@@ -158,7 +158,7 @@ export async function onRequest({ request, env }) {
       if (!cfg.cronSecret || given.length !== cfg.cronSecret.length || !timingSafeEq(given, cfg.cronSecret)) return fail(401, 'Not allowed');
       await db.ensureSchema();
       const ctx = makeCtx({ cfg, db, user: { id: 'system', name: 'Scheduled job', role: 'admin', username: 'system' } });
-      const r = await extras.dailyJob(ctx, Number.isInteger(data.hour) ? data.hour : undefined);
+      const r = await extras.dailyJob(ctx, typeof data.time === 'string' ? data.time : undefined);
       return json({ success: true, data: r }, 200);
     }
     if (action === 'auth.logout') return json({ success: true, data: {}, message: 'Signed out' }, 200, { 'Set-Cookie': clearCookie(request) });

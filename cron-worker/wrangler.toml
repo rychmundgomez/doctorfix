@@ -6,4 +6,4 @@ compatibility_date = "2026-06-01"
 SITE_URL = "https://doctorfixpremiumrepairs.pages.dev"
 
 [triggers]
-crons = ["0 * * * *"]   # every hour, on the hour (UTC = Accra time)
+crons = ["*/15 * * * *"]   # every 15 minutes (UTC = Accra time); the CRM decides what is due

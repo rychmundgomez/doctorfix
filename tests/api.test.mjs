@@ -425,13 +425,14 @@ test('workflow settings change how orders and payments behave', async () => {
 });
 
 test('daily job: needs the secret; sends the closing summary once at the closing hour', async () => {
-  const run = (secret, hour) => onRequest({ env: { ...fake.env, CRON_SECRET: 'cron-secret-123' }, request: new Request('https://crm.test/api', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-Cron-Secret': secret } : {}) }, body: JSON.stringify({ action: 'cron.run', data: { hour } }) }) }).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
+  const run = (secret, hour) => onRequest({ env: { ...fake.env, CRON_SECRET: 'cron-secret-123' }, request: new Request('https://crm.test/api', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-Cron-Secret': secret } : {}) }, body: JSON.stringify({ action: 'cron.run', data: { time: hour } }) }) }).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
   assert.equal((await run('', 19)).status, 401);
   assert.equal((await run('wrong-secret-12', 19)).status, 401);
-  ok(await call('settings.update', { settings: { closing_auto: true, closing_hour: '19', last_closing_date: '' } }));
+  ok(await call('settings.update', { settings: { closing_auto: true, closing_hour: '19:30', last_closing_date: '' } }));
+  assert.equal((await run('cron-secret-123', '19:15')).data.closing, false);
   const before = fake.state.sms.length;
-  const a = await run('cron-secret-123', 19); assert.equal(a.status, 200); assert.equal(a.data.closing, true);
-  const b = await run('cron-secret-123', 19); assert.equal(b.data.closing, false);
+  const a = await run('cron-secret-123', '19:45'); assert.equal(a.status, 200); assert.equal(a.data.closing, true);
+  const b = await run('cron-secret-123', '20:00'); assert.equal(b.data.closing, false);
   assert.equal(fake.state.sms.length, before + 1);
   ok(await call('settings.update', { settings: { closing_auto: false } }));
 });

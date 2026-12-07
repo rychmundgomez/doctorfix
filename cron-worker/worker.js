@@ -1,6 +1,6 @@
 /**
  * DoctorFix daily job runner (Cloudflare Worker with a cron trigger).
- * Every hour it asks the CRM to run its daily job. The CRM decides what is due:
+ * Every 15 minutes it asks the CRM to run its daily job. The CRM decides what is due:
  *   - pickup reminders at the hour chosen in Settings → Notifications
  *   - the closing summary SMS at the closing hour (if switched on)
  *
