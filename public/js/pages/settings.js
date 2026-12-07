@@ -104,20 +104,34 @@ export default async function () {
         h('small.muted', 'Used for the Busy times chart on the dashboard.')),
     ]);
   }
+  // Time picker: tap "Set time" to open the phone/browser clock. Empty means "not set".
+  function timeField(name, value, emptyLabel) {
+    const norm = (v) => { const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(String(v || '')); return m ? `${m[1].padStart(2, '0')}:${m[2] || '00'}` : ''; };
+    const fmt = (v) => { if (!v) return emptyLabel || 'Not set'; const [hh, mm] = v.split(':').map(Number); return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`; };
+    const inp = h('input.time-native', { type: 'time', name, value: norm(value), step: 60, 'aria-label': 'Choose time' });
+    const label = h('span.time-val', fmt(inp.value));
+    const open = () => { try { inp.showPicker(); } catch { inp.focus(); inp.click(); } };
+    const clear = emptyLabel && h('button.btn.ghost.sm', { type: 'button', onclick: () => { inp.value = ''; label.textContent = fmt(''); clear.hidden = true; } }, 'Clear');
+    if (clear) clear.hidden = !inp.value;
+    inp.addEventListener('input', () => { label.textContent = fmt(inp.value); if (clear) clear.hidden = !inp.value; });
+    inp.addEventListener('change', () => { label.textContent = fmt(inp.value); if (clear) clear.hidden = !inp.value; });
+    return h('div.time-field', h('button.btn.time-btn', { type: 'button', onclick: open }, icon('clock', 16), label, h('span.time-set', 'Set time')), inp, clear);
+  }
+
   function smsExtras() {
     return [
       sect('Pickup reminders',
         h('div.form-grid',
           field('First reminder after (days)', input({ name: 'reminder_first_days', type: 'number', min: 1, max: 60, value: S().reminder_first_days || '3' })),
           field('Second reminder after (days)', input({ name: 'reminder_second_days', type: 'number', min: 0, max: 90, value: S().reminder_second_days || '7' }), { hint: '0 turns the second reminder off' }),
-          field('Send reminders', h('select.select', { name: 'reminder_hour' }, [['', 'Whenever the app is open'], ...hours.map(([v, l]) => [v, `Every day at ${l}`])].map(([v, l]) => h('option', { value: v, selected: String(S().reminder_hour ?? '') === v }, l))), { hint: 'A fixed time needs the daily job installed (cron-worker)', full: true }))),
+          field('Send reminders at', timeField('reminder_hour', S().reminder_hour, 'Whenever the app is open'), { hint: 'Set a time to send once a day. Needs the daily job installed.', full: true }))),
       sect('Tracking and sharing',
         sw('sms_track_link', 'Add tracking link to the first SMS', 'Customers can follow their repair online'),
         sw('whatsapp_on', 'Show WhatsApp button on orders', 'Opens WhatsApp with the message below'),
         field('WhatsApp message', h('textarea.textarea', { name: 'wa_tpl_share', rows: 4, value: S().wa_tpl_share || '' }), { hint: 'Also supports {status}' })),
       sect('Close the day',
         sw('closing_auto', 'Send the day summary automatically', 'Needs the daily job installed (cron-worker)'),
-        h('div.form-grid', field('Send it at', h('select.select', { name: 'closing_hour' }, hours.map(([v, l]) => h('option', { value: v, selected: String(S().closing_hour ?? '19') === v }, l))))),
+        h('div.form-grid', field('Send it at', timeField('closing_hour', S().closing_hour || '19:00'))),
         h('div.form-grid', field('Send the daily summary to', input({ name: 'closing_sms_phone', type: 'tel', value: S().closing_sms_phone || '', placeholder: S().business_phone || 'Owner phone' }), { hint: 'Empty uses the business phone' }))),
     ];
   }
