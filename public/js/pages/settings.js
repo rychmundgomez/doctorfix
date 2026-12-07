@@ -8,11 +8,11 @@ import { avatar, photoDialog } from '../ui/photo.js';
 import { secretInput } from '../ui/secret.js';
 import { modal, toast } from '../ui/overlay.js';
 
-const VARS = '{name} {device} {ref} {balance} {estimate} {amount} {warranty} {shopphone}';
+const VARS = '{name} {device} {ref} {balance} {estimate} {amount} {warranty} {shop} {shopphone} {track}';
 
 export default async function () {
   const admin = can('settings.manage');
-  const TABS = [['business', 'Business'], ['sms', 'Notifications'], ['receipt', 'Receipt'], ...(admin ? [['team', 'Team']] : [])];
+  const TABS = [['business', 'Business'], ['workflow', 'Workflow'], ['sms', 'Notifications'], ['receipt', 'Receipt'], ...(admin ? [['team', 'Team']] : [])];
   let tab = 'business';
   const tabs = h('div.tabs', { role: 'tablist' }, TABS.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; [...tabs.children].forEach((b, i) => b.setAttribute('aria-selected', String(TABS[i][0] === k))); draw(); } }, l)));
   const body = h('div');
@@ -81,12 +81,50 @@ export default async function () {
     modal({ title: u ? (self ? 'Edit your account' : 'Edit user') : 'Add user', body: f, footer: (c) => { close = c; return [h('button.btn', { onclick: c }, 'Cancel'), h('button.btn.dark', { onclick: save }, 'Save')]; } });
   }
 
+  const sw = (name, label, hint) => h('label.set-row', h('div', h('b', label), hint && h('small', hint)), toggle(name, S()[name] === 'yes'));
+  const sect = (title, ...kids) => h('div.set-sect', h('h3', title), ...kids);
+  const hours = Array.from({ length: 24 }, (_, i) => [String(i), `${i % 12 || 12}:00 ${i < 12 ? 'am' : 'pm'}`]);
+  function workflow() {
+    const all = state.meta.allPaymentMethods || state.meta.paymentMethods || [];
+    const on = new Set(String(S().payment_methods || '').split(',').filter(Boolean).length ? String(S().payment_methods).split(',') : all);
+    const pm = h('input', { type: 'hidden', name: 'payment_methods', value: [...on].join(',') });
+    const boxes = all.map((m) => h('label.chk', h('input', { type: 'checkbox', checked: on.has(m), onchange: (e) => { e.target.checked ? on.add(m) : on.delete(m); pm.value = all.filter((x) => on.has(x)).join(','); } }), m));
+    return settingsForm([
+      sect('New orders',
+        h('div.form-grid',
+          field('Order number prefix', input({ name: 'order_prefix', value: S().order_prefix || 'DFX', maxlength: 6, autocapitalize: 'characters' }), { hint: `Next order looks like ${(S().order_prefix || 'DFX').toUpperCase()}-${new Date().getFullYear()}-0001` }),
+          field('Default turnaround (days)', input({ name: 'default_turnaround_days', type: 'number', min: 0, max: 60, value: S().default_turnaround_days, placeholder: 'Leave empty for none' }), { hint: 'Pre-fills “Ready by” on new orders' })),
+        sw('require_imei', 'Require IMEI / serial', 'Staff cannot save an order without it'),
+        sw('require_deposit', 'Require a deposit', 'Applies when a price is entered'),
+        h('div.form-grid', field('Minimum deposit (%)', input({ name: 'min_deposit_percent', type: 'number', min: 0, max: 100, value: S().min_deposit_percent || '0' }), { hint: '0 means any amount' }))),
+      sect('Payments accepted', h('div.chk-grid', boxes), pm, h('small.muted', 'Only ticked methods appear when taking payments. Old records keep their method.')),
+      sect('Opening hours', h('div.form-grid',
+        field('Opens', h('select.select', { name: 'open_hour' }, hours.map(([v, l]) => h('option', { value: v, selected: String(S().open_hour ?? '8') === v }, l)))),
+        field('Closes', h('select.select', { name: 'close_hour' }, hours.map(([v, l]) => h('option', { value: v, selected: String(S().close_hour ?? '20') === v }, l))))),
+        h('small.muted', 'Used for the Busy times chart on the dashboard.')),
+    ]);
+  }
+  function smsExtras() {
+    return [
+      sect('Pickup reminders',
+        h('div.form-grid',
+          field('First reminder after (days)', input({ name: 'reminder_first_days', type: 'number', min: 1, max: 60, value: S().reminder_first_days || '3' })),
+          field('Second reminder after (days)', input({ name: 'reminder_second_days', type: 'number', min: 0, max: 90, value: S().reminder_second_days || '7' }), { hint: '0 turns the second reminder off' }))),
+      sect('Tracking and sharing',
+        sw('sms_track_link', 'Add tracking link to the first SMS', 'Customers can follow their repair online'),
+        sw('whatsapp_on', 'Show WhatsApp button on orders', 'Opens WhatsApp with the message below'),
+        field('WhatsApp message', h('textarea.textarea', { name: 'wa_tpl_share', rows: 4, value: S().wa_tpl_share || '' }), { hint: 'Also supports {status}' })),
+      sect('Close the day', h('div.form-grid', field('Send the daily summary to', input({ name: 'closing_sms_phone', type: 'tel', value: S().closing_sms_phone || '', placeholder: S().business_phone || 'Owner phone' }), { hint: 'Empty uses the business phone' }))),
+    ];
+  }
+
   function draw() {
     if (tab === 'business') body.replaceChildren(settingsForm([h('div.form-grid', field('Business name', input({ name: 'business_name', value: S().business_name })), field('Phone', input({ name: 'business_phone', value: S().business_phone })), field('Email', input({ name: 'business_email', value: S().business_email })), field('Default warranty (days)', input({ name: 'default_warranty_days', type: 'number', value: S().default_warranty_days })), field('Address', input({ name: 'business_address', value: S().business_address }), { full: true }))]));
+    else if (tab === 'workflow') body.replaceChildren(workflow());
     else if (tab === 'receipt') body.replaceChildren(settingsForm([field('Terms printed on the receipt', textarea({ name: 'receipt_terms', rows: 7, value: S().receipt_terms }), { hint: 'One line per term.' })]));
     else if (tab === 'sms') {
       const types = state.meta.smsTypes || {};
-      body.replaceChildren(settingsForm(Object.entries(types).map(([k, l]) => h('div', { style: 'padding:14px 0;border-bottom:1px solid var(--border)' }, h('div.row.between', { style: 'margin-bottom:8px' }, h('b', l), h('label.row', { style: 'gap:8px;font-size:13px;color:var(--text-2)' }, 'Send automatically', toggle(`sms_on_${k}`, S()[`sms_on_${k}`] !== 'no'))), h('textarea.textarea', { name: `sms_tpl_${k}`, rows: 3, 'aria-label': `${l} message`, value: S()[`sms_tpl_${k}`] }))),
+      body.replaceChildren(settingsForm([...Object.entries(types).map(([k, l]) => h('div', { style: 'padding:14px 0;border-bottom:1px solid var(--border)' }, h('div.row.between', { style: 'margin-bottom:8px' }, h('b', l), h('label.row', { style: 'gap:8px;font-size:13px;color:var(--text-2)' }, 'Send automatically', toggle(`sms_on_${k}`, S()[`sms_on_${k}`] !== 'no'))), h('textarea.textarea', { name: `sms_tpl_${k}`, rows: 5, 'aria-label': `${l} message`, value: S()[`sms_tpl_${k}`] }))), ...smsExtras()],
         h('div.notice.blue', { style: 'margin-bottom:8px' }, icon('info', 18), h('div', 'Placeholders: ', h('span.mono', VARS), '. Keep messages free of special symbols (use “GHS”, not “GH₵”) so each SMS stays at 160 characters.'))));
     } else team().then((n) => body.replaceChildren(n));
   }
