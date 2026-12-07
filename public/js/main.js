@@ -148,6 +148,14 @@ function buildShell() {
 
 // Alerts bell: late jobs, jobs waiting for pickup, parts running low. Refreshes every few minutes.
 let bellTimer;
+function remindBtn(ids, label, primary) {
+  return h('button.btn.sm' + (primary ? '.dark' : ''), { type: 'button', onclick: async (e) => {
+    e.preventDefault(); e.stopPropagation(); const b = e.currentTarget; b.disabled = true;
+    try { const r = await api('orders.remind', { ids }); toast(r.__message || 'Done', r.failed ? 'err' : undefined); b.textContent = r.sent ? 'Sent' : 'Done'; }
+    catch (ex) { toast(ex.message, 'err'); b.disabled = false; }
+  } }, icon('send', 14), label);
+}
+
 function bellBtn() {
   const badge = h('span.bell-badge', { hidden: true });
   const btn = h('button.btn.ghost.icon-only.bell', { 'aria-label': 'Alerts', title: 'Alerts' }, icon('bell', 18), badge);
@@ -158,9 +166,9 @@ function bellBtn() {
     await refresh();
     const d = data || { late: [], waiting: [], low: [], total: 0 };
     const row = (ic, title, sub, href) => h('a.alert-row', { href }, h('span.chip.' + (ic === 'package' ? 'sun' : ic === 'clock' ? 'rose' : 'leaf'), icon(ic, 16)), h('span', h('b', title), h('small', sub)));
-    const items = [...d.late.map((x) => row('clock', x.ref, x.text, `#/orders/${x.id}`)), ...d.waiting.map((x) => row('clipboard-check', x.ref, x.text, `#/orders/${x.id}`)), ...d.low.map((x) => row('package', x.name, `${x.qty} left (min ${x.minQty})`, '#/inventory'))];
-    modal({ title: 'Alerts', sub: d.total ? `${d.total} need attention` : 'Nothing needs attention', body: items.length ? h('div.alert-list', items) : h('div.muted', 'No late jobs, no phones waiting for pickup, and stock levels are fine.'), footer: (close) => [h('button.btn', { onclick: close }, 'Close')] });
-    document.querySelector('.alert-list')?.addEventListener('click', () => document.querySelector('.overlay')?.remove());
+    const items = [...d.late.map((x) => row('clock', x.ref, x.text, `#/orders/${x.id}`)), ...d.waiting.map((x) => h('div.alert-item', row('clipboard-check', x.ref, x.text, `#/orders/${x.id}`), can('orders.write') && remindBtn([x.id], 'Remind'))), ...d.low.map((x) => row('package', x.name, `${x.qty} left (min ${x.minQty})`, '#/inventory'))];
+    modal({ title: 'Alerts', sub: d.total ? `${d.total} need attention` : 'Nothing needs attention', body: items.length ? h('div.alert-list', items) : h('div.muted', 'No late jobs, no phones waiting for pickup, and stock levels are fine.'), footer: (close) => [h('button.btn', { onclick: close }, 'Close'), d.waiting.length > 1 && can('orders.write') && remindBtn(d.waiting.map((x) => x.id), `Remind all (${d.waiting.length})`, true)] });
+    document.querySelector('.alert-list')?.addEventListener('click', (e) => { if (e.target.closest('a')) document.querySelector('.overlay')?.remove(); });
   });
   return btn;
 }

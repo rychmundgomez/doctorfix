@@ -396,3 +396,15 @@ test('first SMS carries the tracking link even when the saved template has none'
   assert.equal(fake.state.sms.length, before + 1);
   assert.match(fake.state.sms.at(-1).message, /Track your repair: https:\/\/.+\/#\/track\?ref=DFX-/);
 });
+
+test('pickup reminder: only ready orders, once per day', async () => {
+  const list = (await call('orders.list', { status: 'All', pageSize: 50 })).data.items;
+  const notReady = list.find((o) => o.status !== 'Ready for Collection');
+  const r1 = await call('orders.remind', { ids: [notReady.id] });
+  ok(r1, 'remind'); assert.equal(r1.data.sent, 0);
+  const ready = list.find((o) => o.status === 'Ready for Collection');
+  if (ready) {
+    const a = await call('orders.remind', { ids: [ready.id] }); ok(a);
+    const b = await call('orders.remind', { ids: [ready.id] }); assert.equal(b.data.sent, 0);
+  }
+});

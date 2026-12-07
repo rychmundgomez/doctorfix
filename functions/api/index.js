@@ -26,6 +26,7 @@ const ACTIONS = {
   'dashboard.busy': ['dashboard.view', dashboard.busy],
 
   'dashboard.alerts': ['orders.view', extras.alerts],
+  'orders.remind': ['orders.write', extras.remind],
   'dashboard.closing': ['dashboard.view', extras.closing],
   'dashboard.sendClosing': ['sms.send', extras.sendClosing],
   'photos.list': ['orders.view', extras.photosList],
