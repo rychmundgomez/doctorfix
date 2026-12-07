@@ -3,7 +3,7 @@ import { h, icon } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { money, moneyShort, num, ago, dateShort } from '../core/format.js';
 import { modal, toast } from '../ui/overlay.js';
-import { can } from '../core/state.js';
+import { can, state } from '../core/state.js';
 import { empty, skeletonBlock } from '../ui/kit.js';
 import { weekPicker } from '../ui/weekpicker.js';
 import { trendChart, miniBars, bubbles, sparkline } from '../ui/charts.js';
@@ -85,7 +85,7 @@ function view(o, a, st, pickWeek, bz) {
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const hr12 = (n) => `${n % 12 || 12}${n < 12 ? 'am' : 'pm'}`;
 function busyCard(bz) {
-  const H0 = 8, H1 = 20, hours = Array.from({ length: H1 - H0 + 1 }, (_, i) => H0 + i);
+  const H0 = Math.min(23, Number(state.settings?.open_hour ?? 8) || 0), H1 = Math.max(H0 + 1, Math.min(23, Number(state.settings?.close_hour ?? 20) || 20)), hours = Array.from({ length: H1 - H0 + 1 }, (_, i) => H0 + i);
   const max = Math.max(1, ...bz.grid.flatMap((r) => r.slice(H0, H1 + 1)));
   const peak = bz.peak;
   const cell = (n, d, hh) => h('i.hm', { style: `--l:${n ? Math.round(18 + (n / max) * 82) : 0}%`, 'data-n': n ? '1' : '0', title: `${WD[d]} ${hr12(hh)}: ${n} ${n === 1 ? 'job or payment' : 'jobs and payments'}` });

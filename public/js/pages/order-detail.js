@@ -42,6 +42,7 @@ export default async function ({ params, query: q }) {
       ...(o.status === 'Collected' && state.user.role === 'admin' ? [{ label: 'Reopen order…', icon: 'rotate-ccw', onClick: () => changeStatus('In Progress') }] : []),
       ...(!tech ? [{ label: 'Print receipt', icon: 'printer', onClick: () => printOrder(d, 'receipt') }] : []), { label: 'Print job sheet', icon: 'file-text', onClick: () => printOrder(d, 'job') },
       ...(can('sms.send') ? [{ label: 'Send SMS to customer', icon: 'send', onClick: sendSms }] : []),
+      ...(!tech && waOn() ? [{ label: 'Share on WhatsApp', icon: 'message-square', onClick: () => window.open(waLink(), '_blank', 'noopener') }] : []),
       ...(!closed && can('orders.write') ? ['hr', { label: 'Cancel order…', icon: 'ban', danger: true, onClick: cancelOrder }] : []),
     ], { align: 'right' }) }, icon('ellipsis'));
 
@@ -97,7 +98,7 @@ export default async function ({ params, query: q }) {
     if (!tech) {
       right.push(h('div.card', h('div.card-head', h('h2', 'Customer'), h('a.btn.ghost.sm', { href: `#/customers/${c.id}` }, 'Profile', icon('arrow-right', 14))),
         h('div.card-body', h('div.row', { style: 'gap:12px;margin-bottom:12px' }, h('div.avatar.lg', initials(c.name)), h('div', { style: 'min-width:0' }, h('div', { style: 'font-weight:600' }, c.name), h('div.muted', phoneFmt(c.phone)))),
-          h('div.row.wrap', h('a.btn.sm', { href: `tel:${c.phone}` }, icon('phone', 14), 'Call'), can('sms.send') && h('button.btn.sm', { onclick: sendSms }, icon('message-square', 14), 'SMS'), c.email && h('a.btn.sm', { href: `mailto:${c.email}` }, icon('mail', 14), 'Email')))));
+          h('div.row.wrap', h('a.btn.sm', { href: `tel:${c.phone}` }, icon('phone', 14), 'Call'), can('sms.send') && h('button.btn.sm', { onclick: sendSms }, icon('message-square', 14), 'SMS'), waOn() && h('a.btn.sm.wa-btn', { href: waLink(), target: '_blank', rel: 'noopener' }, icon('message-square', 14), 'WhatsApp'), c.email && h('a.btn.sm', { href: `mailto:${c.email}` }, icon('mail', 14), 'Email')))));
       const total = o.total || 0;
       right.push(h('div.card', h('div.card-head', h('h2', 'Payment'), can('payments.write') && o.status !== 'Cancelled' && h('button.btn.sm.dark', { onclick: () => recordPayment(false) }, icon('plus', 14), 'Record payment')),
         h('div.card-body', h('div.stack-sm', { style: 'gap:8px' },
@@ -209,6 +210,17 @@ export default async function ({ params, query: q }) {
     const err = h('div.error');
     modal({ title: 'Add note', sub: d.order.ref, body: h('div.stack-sm', t, err), footer: (close) => [h('button.btn', { onclick: close }, 'Cancel'), h('button.btn.dark', { onclick: async (e) => { if (!t.value.trim()) { err.textContent = 'Write a note first.'; return; } e.currentTarget.disabled = true; try { await api('orders.addNote', { id: d.order.id, text: t.value.trim() }); close(); toast('Note added'); reload(); } catch (ex) { err.textContent = ex.message; e.currentTarget.disabled = false; } } }, 'Save note')] });
   }
+
+  // WhatsApp share: opens WhatsApp with the shop's template filled in for this order.
+  function waLink() {
+    const o = d.order, c = d.customer || o.customer, st = state.settings || {};
+    const digits = String(c.phone || '').replace(/\D/g, ''), to = digits.startsWith('0') ? `233${digits.slice(1)}` : digits;
+    const site = String(st.site_url || location.origin).replace(/\/+$/, '');
+    const vars = { name: String(c.name || 'Customer').split(' ')[0], device: [o.brand, o.model].filter(Boolean).join(' ') || 'device', ref: o.ref, status: o.status, balance: Number(o.balance || 0).toFixed(2), estimate: Number(o.estimatedCost || 0).toFixed(2), expected: o.expectedDate || '', warranty: String(o.warrantyDays || st.default_warranty_days || 30), shop: st.business_name || 'DoctorFix', shopphone: st.business_phone || '', track: `${site}/#/track?ref=${o.ref}` };
+    const text = String(st.wa_tpl_share || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+    return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
+  }
+  function waOn() { return (state.settings || {}).whatsapp_on !== 'no'; }
 
   async function sendSms() {
     let tpl = '';

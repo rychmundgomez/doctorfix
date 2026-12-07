@@ -291,3 +291,16 @@ i.hm[data-n='1'] { background: color-mix(in srgb, var(--brand) var(--l), var(--s
 .alert-item { display: flex; align-items: center; gap: 8px; }
 .alert-item > .alert-row { flex: 1; min-width: 0; }
 .alert-item > .btn { flex: none; }
+
+/* settings: sections, switch rows, checkbox grid */
+.set-sect { display: grid; gap: 12px; padding: 18px 0; border-bottom: 1px solid var(--border); }
+.set-sect:first-child { padding-top: 4px; }
+.set-sect:last-child { border-bottom: 0; }
+.set-sect h3 { margin: 0; font-size: var(--fs-base); font-weight: 650; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); cursor: pointer; }
+.set-row b { display: block; font-weight: 550; font-size: var(--fs-sm); }
+.set-row small { display: block; color: var(--text-3); font-size: 12px; margin-top: 2px; }
+.chk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.chk { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; font-size: var(--fs-sm); cursor: pointer; }
+.chk input { width: 18px; height: 18px; accent-color: var(--brand); }
+.chk:has(input:checked) { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 7%, var(--surface)); }

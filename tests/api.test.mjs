@@ -408,3 +408,18 @@ test('pickup reminder: only ready orders, once per day', async () => {
     const b = await call('orders.remind', { ids: [ready.id] }); assert.equal(b.data.sent, 0);
   }
 });
+
+test('workflow settings change how orders and payments behave', async () => {
+  const base = (k) => ({ idempotencyKey: k, customer: { name: 'Set Ting', phone: '0207654321' }, device: { category: 'Phone', brand: 'Tecno', model: 'Spark 10' }, repair: { reportedProblem: 'Screen', repairService: 'Screen', estimatedCost: 400, expectedDate: '2099-01-01' } });
+  assert.equal((await call('settings.update', { settings: { order_prefix: 'x1' } })).status, 400);
+  ok(await call('settings.update', { settings: { order_prefix: 'drx', require_imei: true, require_deposit: true, min_deposit_percent: '25', payment_methods: 'Cash' } }));
+  assert.equal((await call('orders.create', base('w1'))).status, 400); // no IMEI
+  const withImei = (k, pay) => ({ ...base(k), device: { ...base(k).device, imei: '35123' }, payment: pay });
+  assert.equal((await call('orders.create', withImei('w2', { amount: 50, method: 'Cash' }))).status, 400); // under 25%
+  assert.equal((await call('orders.create', withImei('w3', { amount: 100, method: 'Mobile Money' }))).status, 400); // method off
+  const good = await call('orders.create', withImei('w4', { amount: 100, method: 'Cash' }));
+  ok(good, 'order'); assert.match(good.data.order?.ref || good.data.ref, /^DRX-\d{4}-0001$/);
+  const meta = (await call('settings.get')).data.meta;
+  assert.deepEqual(meta.paymentMethods, ['Cash']);
+  ok(await call('settings.update', { settings: { order_prefix: 'DFX', require_imei: false, require_deposit: false, min_deposit_percent: '0', payment_methods: meta.allPaymentMethods.join(',') } }));
+});
