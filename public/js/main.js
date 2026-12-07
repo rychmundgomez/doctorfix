@@ -8,6 +8,7 @@ import { initials } from './core/format.js';
 import { toast, menu, modal } from './ui/overlay.js';
 import { avatar, photoDialog } from './ui/photo.js';
 import { initFx } from './ui/fx.js';
+import { initFilterBars } from './ui/filterbar.js';
 import { showTrack } from './pages/track.js';
 import { openSearch } from './ui/search.js';
 import { secretInput } from './ui/secret.js';
@@ -241,6 +242,7 @@ document.addEventListener('pointerdown', (e) => {
 });
 initDatePickers();
 initFx();
+initFilterBars();
 window.addEventListener('hashchange', render);
 // iOS keeps the old layout viewport after a rotation; re-assert the viewport and publish the real height.
 {

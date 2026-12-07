@@ -18,7 +18,7 @@ export default async function () {
   const tabs = h('div.tabs', { role: 'tablist' }, TABS.map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(k === st.tab), onclick: () => { st.tab = k; [...tabs.children].forEach((b, i) => b.setAttribute('aria-selected', String(TABS[i][0] === k))); load(); } }, l)));
   const seg = h('div.seg', RANGES.map(([k, l]) => h('button', { 'aria-pressed': String(k === st.range), onclick: () => { st.range = k; [...seg.children].forEach((b, i) => b.setAttribute('aria-pressed', String(RANGES[i][0] === k))); custom.hidden = k !== 'custom'; if (k !== 'custom') load(); } }, l)));
   const from = input({ type: 'date', class: 'input sm', style: 'width:auto', 'aria-label': 'From' }), to = input({ type: 'date', class: 'input sm', style: 'width:auto', 'aria-label': 'To', value: today() });
-  const custom = h('div.row', { hidden: true }, from, h('span.muted', 'to'), to, h('button.btn.sm.dark', { onclick: () => { st.from = from.value; st.to = to.value; load(); } }, 'Apply'));
+  const custom = h('div.row.custom-row', { hidden: true }, from, h('span.muted', 'to'), to, h('button.btn.sm.dark.apply-btn', { 'aria-label': 'Apply dates', onclick: () => { st.from = from.value; st.to = to.value; load(); } }, icon('check', 16), h('span', 'Apply')));
   const body = h('div.stack');
   let exportRows = null;
 
