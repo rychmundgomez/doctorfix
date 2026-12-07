@@ -14,7 +14,7 @@ export default async function ({ params }) {
     try { d = await api('customers.get', { id: params.id }); } catch (e) { root.replaceChildren(errorState(e.message, load)); return; }
     const c = d.customer;
     root.replaceChildren(
-      h('div.page-head', h('div.row', { style: 'gap:16px' }, h('div.avatar.lg', initials(c.name)), h('div', h('h1', c.name), h('p.lead', `${phoneFmt(c.phone)}${c.email ? ` · ${c.email}` : ''} · customer since ${dateOnly(c.createdAt)}`))),
+      h('div.page-head', h('div.row', { style: 'gap:16px' }, h('div.avatar.lg', initials(c.name)), h('div', h('h1', c.name, d.orderCount > 1 && h('span.loyal-badge', { style: 'margin-left:10px;vertical-align:middle' }, icon('star', 12), d.orderCount >= 5 ? 'Loyal customer' : 'Repeat customer')), h('p.lead', `${phoneFmt(c.phone)}${c.email ? ` · ${c.email}` : ''} · customer since ${dateOnly(c.createdAt)}`))),
         h('div.actions', h('a.btn', { href: `tel:${c.phone}` }, icon('phone', 16), 'Call'), can('customers.write') && h('button.btn', { onclick: () => customerForm(c, load) }, icon('pencil', 16), 'Edit'), can('orders.write') && h('button.btn.primary', { onclick: () => { try { const d = blankDraft(); d.step = 1; d.customer = { id: c.id, name: c.name, phone: c.phone }; sessionStorage.setItem('df-order-draft-v2', JSON.stringify(d)); } catch {} go('orders/new'); } }, icon('plus', 16), 'New order'))),
       kpiStrip([{ label: 'Orders', value: d.orderCount }, { label: 'Total paid', value: d.totalSpent, format: 'money' }, { label: 'Owing', value: d.outstanding, format: 'money' }, { label: 'Last visit', value: 0, foot: d.lastOrderAt ? ago(d.lastOrderAt) : '—' }]),
       h('div.grid.main-side',

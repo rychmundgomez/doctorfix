@@ -97,7 +97,7 @@ export default async function ({ params, query: q }) {
     const right = [];
     if (!tech) {
       right.push(h('div.card', h('div.card-head', h('h2', 'Customer'), h('a.btn.ghost.sm', { href: `#/customers/${c.id}` }, 'Profile', icon('arrow-right', 14))),
-        h('div.card-body', h('div.row', { style: 'gap:12px;margin-bottom:12px' }, h('div.avatar.lg', initials(c.name)), h('div', { style: 'min-width:0' }, h('div', { style: 'font-weight:600' }, c.name), h('div.muted', phoneFmt(c.phone)))),
+        h('div.card-body', h('div.row', { style: 'gap:12px;margin-bottom:12px' }, h('div.avatar.lg', initials(c.name)), h('div', { style: 'min-width:0' }, h('div', { style: 'font-weight:600' }, c.name), h('div.muted', phoneFmt(c.phone)), loyalty(d.customerStats))),
           h('div.row.wrap', h('a.btn.sm', { href: `tel:${c.phone}` }, icon('phone', 14), 'Call'), can('sms.send') && h('button.btn.sm', { onclick: sendSms }, icon('message-square', 14), 'SMS'), waOn() && h('a.btn.sm.wa-btn', { href: waLink(), target: '_blank', rel: 'noopener' }, icon('message-square', 14), 'WhatsApp'), c.email && h('a.btn.sm', { href: `mailto:${c.email}` }, icon('mail', 14), 'Email')))));
       const total = o.total || 0;
       right.push(h('div.card', h('div.card-head', h('h2', 'Payment'), can('payments.write') && o.status !== 'Cancelled' && h('button.btn.sm.dark', { onclick: () => recordPayment(false) }, icon('plus', 14), 'Record payment')),
@@ -219,6 +219,11 @@ export default async function ({ params, query: q }) {
     const vars = { name: String(c.name || 'Customer').split(' ')[0], device: [o.brand, o.model].filter(Boolean).join(' ') || 'device', ref: o.ref, status: o.status, balance: Number(o.balance || 0).toFixed(2), estimate: Number(o.estimatedCost || 0).toFixed(2), expected: o.expectedDate || '', warranty: String(o.warrantyDays || st.default_warranty_days || 30), shop: st.business_name || 'DoctorFix', shopphone: st.business_phone || '', track: `${site}/#/track?ref=${o.ref}` };
     const text = String(st.wa_tpl_share || '').replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
     return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
+  }
+  function loyalty(st) {
+    if (!st) return null;
+    return st.visits > 1 ? h('div.loyal', h('span.loyal-badge', icon('star', 12), st.visits >= 5 ? 'Loyal customer' : 'Repeat customer'), h('span.muted', `${st.visits} visits · ${money(st.spent)} spent`))
+      : h('div.loyal', h('span.loyal-badge.new', 'First visit'));
   }
   function waOn() { return (state.settings || {}).whatsapp_on !== 'no'; }
 
