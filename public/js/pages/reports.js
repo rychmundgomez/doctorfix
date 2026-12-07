@@ -11,6 +11,19 @@ const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC'
 const MON = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
 const dayLabel = (k) => (k.length === 10 ? [DAY.format(new Date(`${k}T00:00:00Z`)), String(+k.slice(8))] : k.length === 7 ? [MON.format(new Date(`${k}-01T00:00:00Z`)), k.slice(0, 4)] : [k, '']);
 const card = (title, ...body) => h('div.card', h('div.card-head', h('h2', title)), h('div.card-body', ...body));
+// Ranked list with a share bar: reads cleanly at any width (replaces the cramped 4-column tables).
+function rankCard(title, rows) {
+  const top = Math.max(1, ...rows.map((x) => Number(x.invoiced) || 0));
+  const total = rows.reduce((t, x) => t + (Number(x.invoiced) || 0), 0) || 1;
+  const list = [...rows].sort((a, b) => (b.invoiced || 0) - (a.invoiced || 0));
+  return h('div.card.rank-card', h('div.card-head', h('h2', title), h('span.rank-legend', h('span', h('i'), 'Collected'), h('span', h('i.inv'), 'Invoiced'))),
+    list.length ? h('ol.rank', list.slice(0, 10).map((x) => h('li',
+      h('div.rank-top',
+        h('div.rank-name', h('b.truncate', x.key || 'Unspecified'), h('span.muted', `${x.count} ${x.count === 1 ? 'order' : 'orders'} · ${Math.round(((Number(x.invoiced) || 0) / total) * 100)}%`)),
+        h('div.rank-amt', h('b.num', money(x.collected)), Number(x.collected) !== Number(x.invoiced) && h('span.muted.num', `of ${money(x.invoiced)}`))),
+      h('div.rank-bar', h('i', { style: `width:${Math.max(3, ((Number(x.invoiced) || 0) / top) * 100)}%` }), h('i.paid', { style: `width:${Math.max(0, ((Number(x.collected) || 0) / top) * 100)}%` }))))) : empty('inbox', 'No data in this period'));
+}
+
 const tableCard = (title, cols, rows, emptyText) => h('div.card', h('div.card-head', h('h2', title)), rows.length ? pagedTable({ columns: cols, rows }, 8) : empty('inbox', emptyText || 'No data in this period'));
 
 export default async function () {
@@ -37,7 +50,7 @@ export default async function () {
       const cols = (l) => [{ label: l, render: (x) => x.key }, { label: 'Orders', right: true, render: (x) => h('span.num', x.count) }, { label: 'Invoiced', right: true, render: (x) => h('span.num', money(x.invoiced)) }, { label: 'Collected', right: true, render: (x) => h('span.num', money(x.collected)) }];
       return [period, kpiStrip([{ label: 'Invoiced', value: r.totals.invoiced, format: 'money', foot: 'orders received' }, { label: 'Collected', value: r.totals.collected, format: 'money', foot: 'cash in, net of refunds' }, { label: 'Orders', value: r.totals.orders }, { label: 'Average order', value: r.totals.orders ? r.totals.invoiced / r.totals.orders : 0, format: 'money' }]),
         card('Collected over time', trendChart(r.daily.map((x) => ({ key: x.key, value: x.collected })), { height: 260, label: dayLabel })),
-        h('div.grid.c2', tableCard('By service', cols('Service'), r.byService), tableCard('By brand', cols('Brand'), r.byBrand)), tableCard('By technician', cols('Technician'), r.byTechnician),
+        h('div.grid.c2.rank-grid', rankCard('By service', r.byService), rankCard('By brand', r.byBrand), rankCard('By technician', r.byTechnician)),
         note('Invoiced = value of orders received in the period (cancelled excluded). Collected = payments received minus refunds, by payment date.')];
     }
     if (tab === 'repairs') {
