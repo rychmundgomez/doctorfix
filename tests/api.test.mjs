@@ -423,3 +423,25 @@ test('workflow settings change how orders and payments behave', async () => {
   assert.deepEqual(meta.paymentMethods, ['Cash']);
   ok(await call('settings.update', { settings: { order_prefix: 'DFX', require_imei: false, require_deposit: false, min_deposit_percent: '0', payment_methods: meta.allPaymentMethods.join(',') } }));
 });
+
+test('daily job: needs the secret; sends the closing summary once at the closing hour', async () => {
+  const run = (secret, hour) => onRequest({ env: { ...fake.env, CRON_SECRET: 'cron-secret-123' }, request: new Request('https://crm.test/api', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-Cron-Secret': secret } : {}) }, body: JSON.stringify({ action: 'cron.run', data: { hour } }) }) }).then((r) => r.json().then((j) => ({ status: r.status, ...j })));
+  assert.equal((await run('', 19)).status, 401);
+  assert.equal((await run('wrong-secret-12', 19)).status, 401);
+  ok(await call('settings.update', { settings: { closing_auto: true, closing_hour: '19', last_closing_date: '' } }));
+  const before = fake.state.sms.length;
+  const a = await run('cron-secret-123', 19); assert.equal(a.status, 200); assert.equal(a.data.closing, true);
+  const b = await run('cron-secret-123', 19); assert.equal(b.data.closing, false);
+  assert.equal(fake.state.sms.length, before + 1);
+  ok(await call('settings.update', { settings: { closing_auto: false } }));
+});
+
+test('tracking shows status history without private details', async () => {
+  const o = (await call('orders.list', { status: 'All', pageSize: 50 })).data.items.find((x) => x.status !== 'Received');
+  const full = (await call('orders.get', { id: o.id })).data;
+  const r = await call('track.lookup', { ref: o.ref, phone: full.customer.phone }, { as: '' });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.history[0].status, 'Received');
+  assert.equal(Object.keys(r.data.history[0]).sort().join(), 'at,status');
+  assert.ok(full.customerStats.visits >= 1);
+});

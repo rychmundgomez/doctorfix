@@ -109,12 +109,16 @@ export default async function () {
       sect('Pickup reminders',
         h('div.form-grid',
           field('First reminder after (days)', input({ name: 'reminder_first_days', type: 'number', min: 1, max: 60, value: S().reminder_first_days || '3' })),
-          field('Second reminder after (days)', input({ name: 'reminder_second_days', type: 'number', min: 0, max: 90, value: S().reminder_second_days || '7' }), { hint: '0 turns the second reminder off' }))),
+          field('Second reminder after (days)', input({ name: 'reminder_second_days', type: 'number', min: 0, max: 90, value: S().reminder_second_days || '7' }), { hint: '0 turns the second reminder off' }),
+          field('Send reminders', h('select.select', { name: 'reminder_hour' }, [['', 'Whenever the app is open'], ...hours.map(([v, l]) => [v, `Every day at ${l}`])].map(([v, l]) => h('option', { value: v, selected: String(S().reminder_hour ?? '') === v }, l))), { hint: 'A fixed time needs the daily job installed (cron-worker)', full: true }))),
       sect('Tracking and sharing',
         sw('sms_track_link', 'Add tracking link to the first SMS', 'Customers can follow their repair online'),
         sw('whatsapp_on', 'Show WhatsApp button on orders', 'Opens WhatsApp with the message below'),
         field('WhatsApp message', h('textarea.textarea', { name: 'wa_tpl_share', rows: 4, value: S().wa_tpl_share || '' }), { hint: 'Also supports {status}' })),
-      sect('Close the day', h('div.form-grid', field('Send the daily summary to', input({ name: 'closing_sms_phone', type: 'tel', value: S().closing_sms_phone || '', placeholder: S().business_phone || 'Owner phone' }), { hint: 'Empty uses the business phone' }))),
+      sect('Close the day',
+        sw('closing_auto', 'Send the day summary automatically', 'Needs the daily job installed (cron-worker)'),
+        h('div.form-grid', field('Send it at', h('select.select', { name: 'closing_hour' }, hours.map(([v, l]) => h('option', { value: v, selected: String(S().closing_hour ?? '19') === v }, l))))),
+        h('div.form-grid', field('Send the daily summary to', input({ name: 'closing_sms_phone', type: 'tel', value: S().closing_sms_phone || '', placeholder: S().business_phone || 'Owner phone' }), { hint: 'Empty uses the business phone' }))),
     ];
   }
 

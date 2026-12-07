@@ -6,6 +6,7 @@ import { money, dateShort, ago, today, downloadCsv, dateOnly } from '../core/for
 import { pageHead, region, statusBadge, payBadge, table, cell, pager, searchInput, select, empty } from '../ui/kit.js';
 import { toast } from '../ui/overlay.js';
 import { query, go } from '../main.js';
+import { renderBoard } from '../ui/board.js';
 
 const FILTERS = ['All', 'Active', 'Received', 'In Progress', 'Ready for Collection', 'Collected', 'Cancelled'];
 
@@ -28,7 +29,12 @@ export default async function ({ user }) {
   const list = h('div.card');
   let counts = {};
   const paintFilters = () => filters.replaceChildren(...(tech ? ['Active', 'In Progress', 'Ready for Collection', 'Collected'] : FILTERS).map((f) => h('button.pill-btn', { 'aria-pressed': String(st.status === f), onclick: () => { st.status = f; st.page = 1; load(); } }, f === 'Active' ? 'Active' : f, counts[f] != null && h('span.n', counts[f]))));
+  let view = 'list'; try { view = localStorage.getItem('df-orders-view') === 'board' ? 'board' : 'list'; } catch {}
+  const viewSeg = h('div.seg.view-seg', { role: 'group', 'aria-label': 'View' }, [['list', 'List', 'list'], ['board', 'Board', 'square-kanban']].map(([k, l, ic]) => h('button', { type: 'button', 'aria-pressed': String(view === k), onclick: () => { view = k; try { localStorage.setItem('df-orders-view', k); } catch {} [...viewSeg.children].forEach((b, i) => b.setAttribute('aria-pressed', String(['list', 'board'][i] === k))); load(); } }, icon(ic, 15), h('span', l))));
   async function load() {
+    filters.hidden = view === 'board';
+    if (view === 'board') { list.className = 'board-host'; return renderBoard(list, st, load); }
+    list.className = 'card';
     paintFilters();
     list.replaceChildren(h('div.list', Array.from({ length: 7 }, () => h('div.list-item', h('div.sk', { style: 'flex:1;height:16px' })))));
     try {
@@ -58,7 +64,7 @@ export default async function ({ user }) {
     downloadCsv(`orders-${today()}.csv`, [['Order', 'Received', 'Customer', 'Phone', 'Device', 'Service', 'Status', 'Payment', 'Total', 'Paid', 'Balance'], ...r.items.map((o) => [o.ref, o.receivedAt.slice(0, 10), o.customer?.name, o.customer?.phone, o.device, o.repairService, o.status, o.paymentStatus, o.total, o.net, o.balance])]);
   };
   const root = h('div.stack',
-    pageHead(tech ? 'My jobs' : 'Orders', null,
+    pageHead(tech ? 'My jobs' : 'Orders', null, viewSeg,
       !tech && h('button.btn', { onclick: exportCsv }, icon('download', 16), 'Export CSV')),
     h('div', filters,
       h('div.toolbar', searchInput((v) => { st.q = v; st.page = 1; load(); }, 'Search orders…'),

@@ -112,6 +112,8 @@ async function avatarImage(request, env) {
   } catch { return new Response('Not found', { status: 404 }); }
 }
 
+const timingSafeEq = (a, b) => { let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
+
 export async function onRequest({ request, env }) {
   if (request.method === 'GET') return avatarImage(request, env);
   if (request.method !== 'POST') return fail(405, 'Use POST');
@@ -149,6 +151,15 @@ export async function onRequest({ request, env }) {
       await db.ensureSchema();
       const r = await track.lookup(db, data);
       return json({ success: true, data: r.data }, 200);
+    }
+    if (action === 'cron.run') {
+      // Called hourly by cron-worker with the shared secret; runs the daily job as a system user.
+      const given = request.headers.get('X-Cron-Secret') || '';
+      if (!cfg.cronSecret || given.length !== cfg.cronSecret.length || !timingSafeEq(given, cfg.cronSecret)) return fail(401, 'Not allowed');
+      await db.ensureSchema();
+      const ctx = makeCtx({ cfg, db, user: { id: 'system', name: 'Scheduled job', role: 'admin', username: 'system' } });
+      const r = await extras.dailyJob(ctx, Number.isInteger(data.hour) ? data.hour : undefined);
+      return json({ success: true, data: r }, 200);
     }
     if (action === 'auth.logout') return json({ success: true, data: {}, message: 'Signed out' }, 200, { 'Set-Cookie': clearCookie(request) });
 

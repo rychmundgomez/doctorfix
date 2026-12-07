@@ -1,0 +1,9 @@
+name = "doctorfix-daily-job"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+SITE_URL = "https://doctorfixpremiumrepairs.pages.dev"
+
+[triggers]
+crons = ["0 * * * *"]   # every hour, on the hour (UTC = Accra time)

@@ -21,3 +21,6 @@ ARKESEL_SENDER_ID=DoctorFix
 # Leave empty to keep photos inside the Google Sheet.
 DRIVE_UPLOAD_URL=
 DRIVE_UPLOAD_SECRET=
+
+# Daily scheduled job (optional). Same value as the CRON_SECRET of the cron-worker (see cron-worker/worker.js).
+CRON_SECRET=
