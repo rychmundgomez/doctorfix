@@ -286,3 +286,8 @@ i.hm[data-n='1'] { background: color-mix(in srgb, var(--brand) var(--l), var(--s
 .rank-legend { display: inline-flex; gap: 12px; font-size: 12px; color: var(--text-3); }
 .rank-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--brand); }
 .rank-legend i.inv { background: color-mix(in srgb, var(--brand) 28%, var(--surface-3)); }
+
+/* alerts: pickup reminder button beside a waiting order */
+.alert-item { display: flex; align-items: center; gap: 8px; }
+.alert-item > .alert-row { flex: 1; min-width: 0; }
+.alert-item > .btn { flex: none; }
