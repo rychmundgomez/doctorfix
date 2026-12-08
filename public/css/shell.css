@@ -30,6 +30,10 @@
   :not(.bento) > .kpis .kpi .k-value { font-size: clamp(19px, 6vw, 24px); white-space: nowrap; }
   :not(.bento) > .kpis .kpi .k-foot { font-size: 12px; }
 
+}
+
+/* phones only: table rows become separate cards (tablets keep the real table) */
+@media (max-width: 720px) {
   .card:has(.table.stack-m) { background: transparent; box-shadow: none; border: 0; overflow: visible; }
   .card:has(.table.stack-m) .table-wrap { overflow: visible; }
   .table.stack-m tbody { display: grid; gap: 12px; padding: 2px 0 6px; }
@@ -363,3 +367,12 @@ i.hm[data-n='1'] { background: color-mix(in srgb, var(--brand) var(--l), var(--s
 .time-btn .time-val { font-variant-numeric: tabular-nums; color: var(--text); }
 .time-btn .time-set { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--brand); }
 .time-native { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+
+/* tablets (portrait iPad): compact real table that fits without sideways scrolling */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .table th, .table td { padding-left: 10px; padding-right: 10px; }
+  .table th { font-size: 11px; letter-spacing: 0.04em; white-space: nowrap; }
+  .table td { font-size: 13.5px; }
+  .table td .badge { white-space: nowrap; }
+}
+@media (min-width: 600px) and (max-width: 900px) { .tabbar { left: 50%; right: auto; width: min(560px, calc(100% - 28px)); transform: translateX(-50%); } }
