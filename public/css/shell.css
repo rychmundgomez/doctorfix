@@ -376,3 +376,9 @@ i.hm[data-n='1'] { background: color-mix(in srgb, var(--brand) var(--l), var(--s
   .table td .badge { white-space: nowrap; }
 }
 @media (min-width: 600px) and (max-width: 900px) { .tabbar { left: 50%; right: auto; width: min(560px, calc(100% - 28px)); transform: translateX(-50%); } }
+
+/* order page: the next-step button lives in the header on every screen size */
+body:has(.order-head) .page-head .actions .btn.primary, .page-head .actions .btn.primary { display: inline-flex; }
+@media (max-width: 900px) {
+  .page-head .actions .btn.primary { height: 38px; min-height: 38px; padding: 0 14px; font-size: 13px; border-radius: 11px; }
+}
