@@ -52,8 +52,6 @@ export default async function ({ params, query: q }) {
 
     const progress = o.status === 'Cancelled' ? h('div.notice', icon('ban', 18), 'This order was cancelled.') : h('div.card.stepper-card',
       h('ol.stepper', FLOW.map((s, i) => h('li' + (i < idx ? '.done' : i === idx ? '.cur' : ''), { 'aria-current': i === idx ? 'step' : null }, h('span.dot', i < idx ? icon('check', 14) : String(i + 1)), h('span.lbl', s === 'Ready for Collection' ? 'Ready' : s)))));
-    const taskBar = nextBtn ? h('div.task-bar', h('div.task-text', h('small', 'Next step'), h('b', NEXT_LABEL[next] || next)), nextBtn.cloneNode(true)) : null;
-    if (taskBar) taskBar.lastChild.onclick = () => changeStatus(next);
 
     const dl = (rows) => h('dl.dl', rows.filter(Boolean).flatMap(([k, v]) => [h('dt', k), h('dd', v || '—')]));
 
@@ -109,7 +107,7 @@ export default async function ({ params, query: q }) {
     }
     right.push(notes);
     if (!tech && d.sms?.length) right.push(h('div.card', h('div.card-head', h('h2', 'Messages')), h('div.list', d.sms.slice(0, 5).map((s) => h('div.list-item', { style: 'align-items:flex-start' }, h('div.grow', h('div.t', { style: 'font-size:13px;white-space:pre-line;font-weight:400' }, s.message.slice(0, 120) + (s.message.length > 120 ? '…' : '')), h('div.s', `${dateTime(s.createdAt)}`)), badge(s.status, s.status === 'sent' ? 'green' : s.status === 'failed' ? 'red' : 'amber', true))))));
-    return [head, progress, h('div.grid.main-side', h('div.stack', left), h('div.stack', right)), taskBar];
+    return [head, progress, h('div.grid.main-side', h('div.stack', left), h('div.stack', right))];
   }
   const row = (k, v, strike) => h('div.row.between', { style: 'font-size:14px' }, h('span.sub', k), h('span.num', { style: strike ? 'color:var(--text-3);text-decoration:line-through' : '' }, v));
 
