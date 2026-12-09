@@ -8,6 +8,8 @@ import { modal, toast, menu, confirmDialog } from '../ui/overlay.js';
 import { printOrder } from '../ui/print.js';
 import { photosCard } from '../ui/photos.js';
 import { blankDraft } from './order-new.js';
+import { combo } from '../ui/combo.js';
+import { brandsFor, modelsFor } from '../core/devices.js';
 import { query, go } from '../main.js';
 
 const FLOW = ['Received', 'In Progress', 'Ready for Collection', 'Collected'];
@@ -149,11 +151,23 @@ export default async function ({ params, query: q }) {
     const f = (n, v, a = {}) => input({ name: n, value: v ?? '', ...a });
     const diag = textarea({ name: 'diagnosis', value: o.diagnosis || '', rows: 3, placeholder: 'What did you find?' });
     const err = h('div.error');
+    // Type decides which brands and models are suggested (typing a different one is still allowed).
+    const cat = () => typeSel.value || 'Phone';
+    const brandC = combo(f('brand', o.brand, { placeholder: 'Select or type a brand' }), brandsFor(o.deviceCategory || 'Phone'));
+    const modelC = combo(f('model', o.model, { placeholder: 'Select or type a model' }), modelsFor(o.brand, o.deviceCategory || 'Phone'));
+    const typeSel = select(state.meta.deviceCategories || ['Phone'], o.deviceCategory || 'Phone', { name: 'deviceCategory' });
+    let prevCat = typeSel.value;
+    typeSel.addEventListener('change', () => {
+      const bi = brandC.querySelector('input'), mi = modelC.querySelector('input'), typed = bi.value.trim().toLowerCase();
+      if (!typed || brandsFor(prevCat).some((x) => x.toLowerCase() === typed)) { bi.value = ''; mi.value = ''; }
+      prevCat = typeSel.value; brandC.fill(brandsFor(cat())); modelC.fill(modelsFor(bi.value, cat()));
+    });
+    brandC.querySelector('input').addEventListener('input', (e) => modelC.fill(modelsFor(e.target.value, cat())));
     let fields;
     if (tech) fields = [field('Diagnosis', diag, { full: true })];
     else fields = [
-      field('Type', select(state.meta.deviceCategories || ['Phone'], o.deviceCategory || 'Phone', { name: 'deviceCategory' })), field('IMEI / serial', f('imei', o.imei)),
-      field('Brand', f('brand', o.brand)), field('Model', f('model', o.model)), field('Colour', f('colour', o.colour)), field('Left with us', f('accessories', o.accessories), { hint: 'Charger, case, SIM…' }),
+      field('Type', typeSel), field('IMEI / serial', f('imei', o.imei)),
+      field('Brand', brandC), field('Model', modelC), field('Colour', f('colour', o.colour)), field('Left with us', f('accessories', o.accessories), { hint: 'Charger, case, SIM…' }),
       field('Condition on arrival', textarea({ name: 'condition', value: o.condition || '', rows: 2 }), { full: true }),
       field('What is wrong?', textarea({ name: 'reportedProblem', value: o.reportedProblem, rows: 2 }), { full: true }), field('Diagnosis', diag, { full: true }),
       field('Workmanship', moneyInput({ name: 'estimatedCost', value: o.base || '' }), { hint: 'Parts and extras are added on the bill' }),

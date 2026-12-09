@@ -382,3 +382,13 @@ body:has(.order-head) .page-head .actions .btn.primary, .page-head .actions .btn
 @media (max-width: 900px) {
   .page-head .actions .btn.primary { height: 38px; min-height: 38px; padding: 0 14px; font-size: 13px; border-radius: 11px; }
 }
+
+/* ---- animation clean-up: one entrance system (fx.js), no stacked fades, nothing plays behind the sign-in splash ---- */
+.page, .page > *:not([data-fx]), .dash > *:not([data-fx]), .bento > *:not([data-fx]), .bento > .kpis > .kpi:not([data-fx]), .bento > .grid > *:not([data-fx]) { animation: none; }
+html.splashing [data-fx], html.splashing .tcol, html.splashing .minibars rect, html.splashing .bubbles .bub, html.splashing .hbar .track i, html.splashing .pbar i { animation-play-state: paused; }
+.splash { will-change: opacity, transform; backface-visibility: hidden; }
+.splash .gear-art, .login .gear-art { transform: translateZ(0); }
+.g-big, .g-small, .g-screw { will-change: transform; }
+.login-main, .login-side { overscroll-behavior: contain; }
+.combo-list { touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; overflow-anchor: none; }
+.combo-opt { touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
