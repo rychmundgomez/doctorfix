@@ -7,7 +7,7 @@ import { pageHead, field, input, textarea, moneyInput, select, setError } from '
 import { toast } from '../ui/overlay.js';
 import { go } from '../main.js';
 import { combo } from '../ui/combo.js';
-import { BRANDS, COLOURS, modelsFor } from '../core/devices.js';
+import { COLOURS, brandsFor, modelsFor } from '../core/devices.js';
 
 const STEPS = ['Customer', 'Phone', 'Price'];
 const TITLES = ['Who is the customer?', 'About the phone', 'Workmanship and deposit'];
@@ -49,11 +49,24 @@ export default async function () {
         field('Phone number', phone, { id: 'c-phone' }), sug, field('Full name', name, { id: 'c-name' }));
     },
     () => {
-      const brandIn = combo(input({ value: d.device.brand, placeholder: 'Select or type a brand', autofocus: true }), BRANDS);
-      const modelIn = combo(input({ value: d.device.model, placeholder: 'Select or type a model' }), modelsFor(d.device.brand));
-      brandIn.querySelector('input').addEventListener('input', (e) => modelIn.fill(modelsFor(e.target.value)));
+      const cat = () => d.device.category || 'Phone';
+      const brandIn = combo(input({ value: d.device.brand, placeholder: 'Select or type a brand', autofocus: true }), brandsFor(cat()));
+      const modelIn = combo(input({ value: d.device.model, placeholder: 'Select or type a model' }), modelsFor(d.device.brand, cat()));
+      brandIn.querySelector('input').addEventListener('input', (e) => modelIn.fill(modelsFor(e.target.value, cat())));
+      const idHint = () => (['Phone', 'Tablet'].includes(cat()) ? 'Dial *#06# on the phone' : 'Serial number is on the label or under the device');
+      const imeiField = field(S().require_imei === 'yes' ? 'IMEI / serial *' : 'IMEI / serial', bind(d.device, 'imei', input({ id: 'd-imei', value: d.device.imei, class: 'mono' })), { hint: idHint() });
+      // Changing the Type swaps the brand and model lists; a brand picked from the old list is cleared, a typed one is kept.
+      const onType = (e) => {
+        const was = brandsFor(cat()).map((x) => x.toLowerCase()), typed = d.device.brand.trim().toLowerCase();
+        d.device.category = e.target.value;
+        const bi = brandIn.querySelector('input'), mi = modelIn.querySelector('input');
+        if (!typed || was.includes(typed)) { bi.value = ''; mi.value = ''; d.device.brand = ''; d.device.model = ''; }
+        brandIn.fill(brandsFor(cat())); modelIn.fill(modelsFor(d.device.brand, cat()));
+        imeiField.querySelector('.hint').textContent = idHint();
+        save();
+      };
       return h('div.stack-sm', h('div.form-grid',
-      field('Type', select(meta.deviceCategories || ['Phone'], d.device.category, { onchange: (e) => { d.device.category = e.target.value; save(); } })), field(S().require_imei === 'yes' ? 'IMEI / serial *' : 'IMEI / serial', bind(d.device, 'imei', input({ id: 'd-imei', value: d.device.imei, class: 'mono' })), { hint: 'Dial *#06# on the phone' }),
+      field('Type', select(meta.deviceCategories || ['Phone'], d.device.category, { onchange: onType })), imeiField,
       field('Brand', bind(d.device, 'brand', brandIn)), field('Model', bind(d.device, 'model', modelIn)),
       field('Colour', bind(d.device, 'colour', combo(input({ value: d.device.colour, placeholder: 'Select or type a colour' }), COLOURS))), field('Left with us', bind(d.device, 'accessories', input({ value: d.device.accessories, placeholder: 'Charger, case, SIM…' }))),
       field('Condition on arrival', bind(d.device, 'condition', textarea({ value: d.device.condition, rows: 2, placeholder: 'Scratches, cracks, dents…' })), { full: true }),

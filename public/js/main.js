@@ -80,7 +80,7 @@ async function render() {
     const node = await mod.default({ params, query: query(), user: state.user });
     if (mine !== seq) return;
     const swap = () => { view.replaceChildren(h('div.page', node)); window.scrollTo(0, 0); };
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) await document.startViewTransition(swap).updateCallbackDone.catch(() => {}); else swap();
+    swap();
     $('#main-content').focus({ preventScroll: true });
   } catch (e) {
     if (mine !== seq) return;
@@ -227,8 +227,8 @@ function showLogin(note) {
 function splash(name) {
   const t0 = performance.now(), quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const node = h('div.splash', { role: 'status', 'aria-label': 'Signing in' }, gearArt(), h('div.splash-text', h('b', `Welcome, ${(name || '').split(' ')[0] || 'there'}`), h('span', 'Getting your workshop ready')));
-  document.body.append(node);
-  return { finish: () => { const wait = Math.max(0, (quick ? 200 : 2000) - (performance.now() - t0)); setTimeout(() => { node.classList.add('out'); setTimeout(() => node.remove(), 500); }, wait); } };
+  document.body.append(node); document.documentElement.classList.add('splashing');
+  return { finish: () => { const wait = Math.max(0, (quick ? 200 : 2000) - (performance.now() - t0)); setTimeout(() => { node.classList.add('out'); document.documentElement.classList.remove('splashing'); window.dispatchEvent(new Event('df:splash-end')); setTimeout(() => node.remove(), 500); }, wait); } };
 }
 
 async function loadSettings() { try { const r = await api('settings.get'); state.settings = r.settings; state.meta = r.meta; } catch { /* non-fatal */ } }

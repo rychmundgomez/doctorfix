@@ -20,16 +20,19 @@ function countNode(el) {
 
 function enhance(root) {
   if (calm()) return;
+  const hold = document.documentElement.classList.contains('splashing');
   let i = 0;
   root.querySelectorAll(STAGGER).forEach((n) => { if (n.dataset.fx != null || n.closest('.modal, .drawer, .menu, .combo-list, .weekpick .wk-grid')) return; n.dataset.fx = ''; n.style.setProperty('--i', i++); });
   root.querySelectorAll('.tcol').forEach((n, k) => n.style.setProperty('--k', k));
-  root.querySelectorAll(COUNT).forEach(countNode);
+  if (!hold) root.querySelectorAll(COUNT).forEach(countNode);
 }
 
 export function initFx() {
   const main = document.getElementById('app') || document.body;
   let queued = false;
-  new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; enhance(document.getElementById('main-content') || main); }); }).observe(main, { childList: true, subtree: true });
+  const run = () => enhance(document.getElementById('main-content') || main);
+  new MutationObserver(() => { if (queued) return; queued = true; queueMicrotask(() => { queued = false; run(); }); }).observe(main, { childList: true, subtree: true });
+  window.addEventListener('df:splash-end', run);
 
   if (!fine() || calm()) return;
   const MAG = '.btn.primary, .btn.dark, .fab, .top-user';
