@@ -10,6 +10,7 @@ import { avatar, photoDialog } from './ui/photo.js';
 import { initFx } from './ui/fx.js';
 import { initFilterBars } from './ui/filterbar.js';
 import { showTrack } from './pages/track.js';
+import { showFeedback } from './pages/feedback.js';
 import { openSearch } from './ui/search.js';
 import { secretInput } from './ui/secret.js';
 
@@ -288,6 +289,7 @@ window.addEventListener('afterprint', () => document.body.classList.remove('prin
 
 (async function init() {
   if (location.hash.startsWith('#/track')) { showTrack(root); return; }
+  if (location.hash.startsWith('#/feedback')) { showFeedback(root); return; }
   try { const r = await api('auth.me'); state.user = r.user; await boot(); }
   catch (e) { showLogin(e.status === 500 ? e.message : ''); }
 })();

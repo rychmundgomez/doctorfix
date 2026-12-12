@@ -21,8 +21,8 @@ async function call(action, data = {}, as) {
 }
 if (process.env.SEED !== '0') {
   await call('auth.login', { username: 'owner', password: 'OwnerPass123' });
-  const t1 = (await call('technicians.create', { name: 'Kofi Boateng', phone: '0244000111', specialisation: 'Screens & batteries', dateJoined: '2024-02-01' })).id;
-  const t2 = (await call('technicians.create', { name: 'Ama Serwaa', phone: '0201000222', specialisation: 'Motherboards, water damage', dateJoined: '2024-06-10' })).id;
+  const t1 = (await call('technicians.create', { name: 'Kofi Boateng', phone: '0244000111', specialisation: 'Screens & batteries', dateJoined: '2024-02-01', commission: 10 })).id;
+  const t2 = (await call('technicians.create', { name: 'Ama Serwaa', phone: '0201000222', specialisation: 'Motherboards, water damage', dateJoined: '2024-06-10', commission: 15 })).id;
   const parts = [['iPhone 11 Screen', 'iPhone 11', 'Screens', 6, 3, 180, 320], ['Galaxy A14 Screen', 'Samsung A14', 'Screens', 1, 3, 90, 200], ['iPhone 12 Battery', 'iPhone 12', 'Batteries', 8, 3, 70, 150], ['Type-C Charging Port', 'Universal', 'Charging Ports', 0, 4, 12, 60], ['Tecno Spark Back Cover', 'Tecno Spark 10', 'Back Covers', 9, 3, 15, 50]];
   const ids = [];
   for (const [name, compatible, category, qty, minQty, unitCost, price] of parts) ids.push((await call('inventory.create', { name, compatible, category, qty, minQty, unitCost, price, supplier: 'Accra Parts Hub' })).id);

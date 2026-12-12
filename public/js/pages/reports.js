@@ -5,7 +5,7 @@ import { money, dateOnly, num, downloadCsv, today } from '../core/format.js';
 import { pageHead, kpiStrip, table, pagedTable, empty, badge, input } from '../ui/kit.js';
 import { trendChart, hbars, barChart } from '../ui/charts.js';
 
-const TABS = [['sales', 'Sales'], ['repairs', 'Repairs'], ['financial', 'Financial'], ['inventory', 'Inventory']];
+const TABS = [['sales', 'Sales'], ['repairs', 'Repairs'], ['financial', 'Financial'], ['inventory', 'Inventory'], ['feedback', 'Feedback']];
 const RANGES = [['today', 'Today'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year'], ['custom', 'Custom']];
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'UTC' });
 const MON = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
@@ -38,7 +38,7 @@ export default async function () {
   async function load() {
     body.replaceChildren(h('div.kpis', { style: 'height:100px' }), h('div.sk', { style: 'height:260px;border-radius:12px' }));
     exportRows = null;
-    try { const r = await api(`reports.${st.tab}`, { range: st.range, from: from.value || st.from, to: to.value || st.to }); body.replaceChildren(...build(st.tab, r)); }
+    try { const r = await api(st.tab === 'feedback' ? 'feedback.list' : `reports.${st.tab}`, { range: st.range, from: from.value || st.from, to: to.value || st.to }); body.replaceChildren(...build(st.tab, r)); }
     catch (e) { body.replaceChildren(empty('circle-alert', 'Could not build this report', e.message, h('button.btn', { onclick: load }, 'Try again'))); }
   }
 
@@ -67,6 +67,16 @@ export default async function () {
         h('div.grid.c2', card('Payment methods', r.methods.length ? hbars(r.methods.map((m) => ({ label: m.key, value: m.total }))) : empty('banknote', 'No payments')), card('Expenses by category', r.expensesByCategory.length ? hbars(r.expensesByCategory.map((m) => ({ label: m.key, value: m.total }))) : empty('receipt', 'No expenses'))),
         tableCard('Outstanding balances', [{ label: 'Order', render: (o) => h('a.ref', { href: `#/orders` }, o.ref) }, { label: 'Customer', render: (o) => o.customer }, { label: 'Status', hideMobile: true, render: (o) => badge(o.status, 'slate', true) }, { label: 'Age', right: true, hideMobile: true, render: (o) => `${o.age} d` }, { label: 'Balance', right: true, render: (o) => h('span.num', { style: 'font-weight:600' }, money(o.balance)) }], r.outstanding, 'Nothing owing'),
         note('Profit is an estimate on a cash basis: money collected minus money spent. It does not value parts still in stock.')];
+    }
+    if (tab === 'feedback') {
+      const f = r.summary, stars = (n) => h('span.fb-mini', { 'aria-label': `${n} out of 5` }, [1, 2, 3, 4, 5].map((i) => h('i' + (i <= n ? '.on' : ''), icon('star', 13))));
+      exportRows = [['Date', 'Order', 'Customer', 'Technician', 'Rating', 'Comment'], ...r.items.map((x) => [x.createdAt.slice(0, 10), x.ref, x.customer, x.technician, x.rating, x.comment])];
+      const ks = kpiStrip([{ label: 'Average rating', value: 0, foot: f.avg == null ? 'no ratings yet' : 'out of 5', icon: 'star' }, { label: 'Responses', value: f.count, foot: 'in this period' }, { label: '5-star', value: f.dist[0].count, foot: f.count ? `${Math.round((f.dist[0].count / f.count) * 100)}% of responses` : '' }, { label: '1-2 star', value: f.dist[3].count + f.dist[4].count, foot: 'worth a call back' }]);
+      ks.querySelector('.k-value').textContent = f.avg == null ? '—' : f.avg.toFixed(1);
+      return [period, ks,
+        h('div.grid.c2', card('Ratings', f.count ? hbars(f.dist.map((d) => ({ label: `${d.rating} star${d.rating === 1 ? '' : 's'}`, value: d.count })), { fmt: num }) : empty('star', 'No feedback yet', 'Customers are asked the day after they collect their device.')),
+          card('Latest comments', r.items.length ? h('ol.fb-list', r.items.slice(0, 12).map((x) => h('li', h('div.row.between', { style: 'gap:8px' }, stars(x.rating), h('span.muted', { style: 'font-size:12px' }, dateOnly(x.createdAt))), x.comment && h('p', x.comment), h('div.muted', { style: 'font-size:12.5px' }, `${x.customer} · ${x.device}${x.technician ? ` · ${x.technician}` : ''} · `, h('a.ref', { href: `#/orders/${x.orderId}` }, x.ref))))) : empty('message-square', 'No comments yet'))),
+        note('Each customer can rate an order once, using the link in the feedback SMS. Turn it on or off in Settings, Notifications.')];
     }
     const t = r.totals;
     exportRows = [['Part', 'Category', 'Qty', 'Min', 'Unit cost', 'Value'], ...r.stock.map((s) => [s.key, s.category, s.qty, s.minQty, s.unitCost, s.value])];

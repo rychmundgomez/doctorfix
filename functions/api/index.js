@@ -17,6 +17,7 @@ import * as messages from '../../lib/services/messages.js';
 import * as settings from '../../lib/services/settings.js';
 import * as extras from '../../lib/services/extras.js';
 import * as track from '../../lib/services/track.js';
+import * as feedback from '../../lib/services/feedback.js';
 import * as users from '../../lib/services/users.js';
 
 // action -> [permission needed, handler]. A handler returns either data, or { data, message }.
@@ -76,6 +77,9 @@ const ACTIONS = {
   'reports.repairs': ['reports.view', reports.repairs],
   'reports.financial': ['reports.view', reports.financial],
   'reports.inventory': ['reports.view', reports.inventory],
+
+  'feedback.list': ['reports.view', feedback.list],
+  'technicians.commission': ['technicians.view', technicians.commission],
 
   'sms.history': ['sms.view', messages.history],
   'sms.preview': ['sms.send', messages.preview],
@@ -150,6 +154,12 @@ export async function onRequest({ request, env }) {
       throttleIp(`track:${request.headers.get('CF-Connecting-IP') || 'local'}`);
       await db.ensureSchema();
       const r = await track.lookup(db, data);
+      return json({ success: true, data: r.data }, 200);
+    }
+    if (action === 'feedback.open' || action === 'feedback.submit') {
+      throttleIp(`feedback:${request.headers.get('CF-Connecting-IP') || 'local'}`);
+      await db.ensureSchema();
+      const r = await (action === 'feedback.open' ? feedback.open : feedback.submit)(cfg, db, data);
       return json({ success: true, data: r.data }, 200);
     }
     if (action === 'cron.run') {

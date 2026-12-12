@@ -446,3 +446,94 @@ test('tracking shows status history without private details', async () => {
   assert.equal(Object.keys(r.data.history[0]).sort().join(), 'at,status');
   assert.ok(full.customerStats.visits >= 1);
 });
+
+const newOrder = async (key, extra = {}) => { const r = await call('orders.create', { idempotencyKey: key, customer: { name: 'Ama Boateng', phone: '0201112233' }, device: { category: 'Phone', brand: 'Samsung', model: 'Galaxy A14' }, repair: { reportedProblem: 'Screen', estimatedCost: 300, expectedDate: '2999-01-01', ...extra }, payment: { amount: 0, method: 'Cash' } }); ok(r); return r.data; };
+
+test('low stock: the owner is texted once when a part hits its minimum, and again when it runs out', async () => {
+  ok(await call('settings.update', { settings: { closing_sms_phone: '0245556677', low_stock_sms: true } }));
+  const part = (await call('inventory.create', { name: 'A14 Battery', category: 'Batteries', qty: 4, minQty: 2, unitCost: 40, price: 90, supplier: 'Accra Parts' })).data;
+  const o = await newOrder('low-1');
+  const n0 = fake.state.sms.length;
+  ok(await call('inventory.use', { orderId: o.id, itemId: part.id, qty: 1 })); // 3 left: above the minimum
+  assert.equal(fake.state.sms.length, n0);
+  ok(await call('inventory.use', { orderId: o.id, itemId: part.id, qty: 1 })); // 2 left: at the minimum
+  assert.equal(fake.state.sms.length, n0 + 1);
+  assert.equal(fake.state.sms.at(-1).recipients[0], '233245556677');
+  assert.match(fake.state.sms.at(-1).message, /A14 Battery is low: 2 left \(minimum 2\)/);
+  ok(await call('inventory.use', { orderId: o.id, itemId: part.id, qty: 1 })); // 1 left: no repeat
+  assert.equal(fake.state.sms.length, n0 + 1);
+  ok(await call('inventory.use', { orderId: o.id, itemId: part.id, qty: 1 })); // 0 left: out of stock
+  assert.match(fake.state.sms.at(-1).message, /A14 Battery is OUT of stock/);
+  const log = (await call('sms.history', {})).data.items.find((m) => /OUT of stock/.test(m.message));
+  assert.equal(log.type, 'stock');
+  ok(await call('settings.update', { settings: { low_stock_sms: false } }));
+  const p2 = (await call('inventory.create', { name: 'A14 Port', category: 'Charging Ports', qty: 2, minQty: 2, unitCost: 10, price: 30 })).data;
+  const n1 = fake.state.sms.length;
+  ok(await call('inventory.use', { orderId: o.id, itemId: p2.id, qty: 1 }));
+  assert.equal(fake.state.sms.length, n1, 'switched off in Settings');
+  ok(await call('settings.update', { settings: { low_stock_sms: true } }));
+});
+
+test('technician commission: rate x job amount on the chosen basis, only jobs finished in the range', async () => {
+  const t = (await call('technicians.create', { name: 'Yaw Tetteh', commission: 10 })).data;
+  assert.equal(t.commission, 10);
+  const o = await newOrder('com-1', { technicianId: t.id, estimatedCost: 200 });
+  ok(await call('orders.addCharge', { id: o.id, kind: 'labour', description: 'Extra soldering', amount: 50 }));
+  const part = (await call('inventory.create', { name: 'A14 Screen', category: 'Screens', qty: 5, minQty: 0, unitCost: 100, price: 180 })).data;
+  ok(await call('inventory.use', { orderId: o.id, itemId: part.id, qty: 1 }));
+  assert.equal((await call('technicians.commission', { range: 'month' })).data.items.find((x) => x.id === t.id).jobs, 0, 'not finished yet');
+  ok(await call('orders.updateStatus', { id: o.id, status: 'In Progress' }));
+  ok(await call('orders.updateStatus', { id: o.id, status: 'Ready for Collection' }));
+  const get = async () => (await call('technicians.commission', { range: 'month' })).data;
+  let r = await get(); let row = r.items.find((x) => x.id === t.id);
+  assert.equal(r.basis, 'labour');
+  assert.equal(row.jobs, 1); assert.equal(row.amount, 250); assert.equal(row.commission, 25);   // (200 + 50) x 10%
+  ok(await call('settings.update', { settings: { commission_basis: 'profit' } }));
+  row = (await get()).items.find((x) => x.id === t.id); assert.equal(row.amount, 330); assert.equal(row.commission, 33); // 430 bill - 100 part cost
+  ok(await call('settings.update', { settings: { commission_basis: 'total', commission_paid_only: true } }));
+  row = (await get()).items.find((x) => x.id === t.id); assert.equal(row.commission, 0); assert.equal(row.notCounted, 1); // balance still owed
+  ok(await call('payments.create', { orderId: o.id, amount: 430, method: 'Cash' }));
+  row = (await get()).items.find((x) => x.id === t.id); assert.equal(row.amount, 430); assert.equal(row.commission, 43);
+  assert.equal((await call('technicians.commission', { range: 'week' }, {})).success, true);
+  assert.equal((await call('settings.update', { settings: { commission_basis: 'bogus' } })).status, 400);
+  ok(await call('settings.update', { settings: { commission_basis: 'labour', commission_paid_only: false } }));
+});
+
+test('feedback: SMS goes out the day after pickup, the link rates the order once, staff see the ratings', async () => {
+  const run = (hour) => onRequest({ env: { ...fake.env, CRON_SECRET: 'cron-secret-123' }, request: new Request('https://crm.test/api', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cron-Secret': 'cron-secret-123', Origin: 'https://crm.test', 'CF-Connecting-IP': '10.9.9.9' }, body: JSON.stringify({ action: 'cron.run', data: { time: hour } }) }) }).then((r) => r.json());
+  const o = await newOrder('fb-1', { estimatedCost: 100 });
+  ok(await call('payments.create', { orderId: o.id, amount: 100, method: 'Cash' }));
+  for (const s of ['In Progress', 'Ready for Collection', 'Collected']) ok(await call('orders.updateStatus', { id: o.id, status: s }));
+  ok(await call('settings.update', { settings: { feedback_hour: '10:00', last_feedback_date: '', sms_on_feedback: true } }));
+  let n = fake.state.sms.length;
+  assert.equal((await run('09:30')).data.feedback, 0, 'too early in the day');
+  assert.equal((await run('10:15')).data.feedback, 0, 'collected today: wait until tomorrow');
+  // pretend it was collected yesterday
+  const sheet = fake.state.sheets.ORDERS; const head = sheet.rows[0]; const ci = head.indexOf('collectedAt'); const idI = head.indexOf('id');
+  const row = sheet.rows.find((r) => r[idI] === o.id); const y = new Date(Date.now() - 86400000).toISOString(); row[ci] = y;
+  ok(await call('settings.update', { settings: { last_feedback_date: '' } }));
+  const out = await run('10:20'); assert.equal(out.data.feedback, 1);
+  assert.equal(fake.state.sms.length, n + 1);
+  const msg = fake.state.sms.at(-1).message;
+  assert.match(msg, /Hello Ama, thank you for choosing/);
+  const link = /#\/feedback\?ref=([^&\s]+)&k=([0-9a-f]+)/.exec(msg); assert.ok(link, msg);
+  const [, ref, k] = link;
+  assert.equal((await call('feedback.open', { ref, k: 'bad' }, { as: '' })).status, 404);
+  const open = await call('feedback.open', { ref, k }, { as: '' });
+  assert.equal(open.status, 200); assert.equal(open.data.done, false); assert.match(open.data.device, /Galaxy A14/);
+  assert.equal((await call('feedback.submit', { ref, k, rating: 9 }, { as: '' })).status, 400);
+  const sub = await call('feedback.submit', { ref, k, rating: 5, comment: 'Fast and neat work' }, { as: '' });
+  assert.equal(sub.status, 200);
+  assert.equal((await call('feedback.submit', { ref, k, rating: 1 }, { as: '' })).status, 409);
+  assert.equal((await call('feedback.open', { ref, k }, { as: '' })).data.rating, 5);
+  const list = (await call('feedback.list', { range: 'year' })).data;
+  assert.equal(list.summary.count, 1); assert.equal(list.summary.avg, 5); assert.equal(list.items[0].comment, 'Fast and neat work'); assert.equal(list.items[0].customer, 'Ama Boateng');
+  ok(await call('settings.update', { settings: { last_feedback_date: '' } }));
+  assert.equal((await run('11:00')).data.feedback, 0, 'already rated: no second text');
+  assert.equal(fake.state.sms.length, n + 1);
+});
+
+test('closing summary mentions parts to reorder', async () => {
+  const s = (await call('dashboard.closing', {})).data;
+  assert.ok(s.low >= 1); assert.match(s.text, /Low stock: \d+ part/);
+});

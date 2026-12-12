@@ -8,7 +8,7 @@ import { avatar, photoDialog } from '../ui/photo.js';
 import { secretInput } from '../ui/secret.js';
 import { modal, toast } from '../ui/overlay.js';
 
-const VARS = '{name} {device} {ref} {balance} {estimate} {amount} {warranty} {shop} {shopphone} {track}';
+const VARS = '{name} {device} {ref} {balance} {estimate} {amount} {warranty} {shop} {shopphone} {track} {feedback}';
 
 export default async function () {
   const admin = can('settings.manage');
@@ -102,6 +102,10 @@ export default async function () {
         field('Opens', h('select.select', { name: 'open_hour' }, hours.map(([v, l]) => h('option', { value: v, selected: String(S().open_hour ?? '8') === v }, l)))),
         field('Closes', h('select.select', { name: 'close_hour' }, hours.map(([v, l]) => h('option', { value: v, selected: String(S().close_hour ?? '20') === v }, l))))),
         h('small.muted', 'Used for the Busy times chart on the dashboard.')),
+      sect('Technician commission',
+        field('Commission is worked out on', h('select.select', { name: 'commission_basis' }, [['labour', 'Labour: workmanship plus extra labour'], ['profit', 'Profit: the bill minus the cost of parts'], ['total', 'The whole bill']].map(([v, l]) => h('option', { value: v, selected: (S().commission_basis || 'labour') === v }, l)))),
+        sw('commission_paid_only', 'Only count jobs that are paid in full', 'A job with a balance owed earns no commission yet'),
+        h('small.muted', 'Set each technician\u2019s rate under Technicians, Edit. The report is on the Commission tab.')),
     ]);
   }
   // Time picker: tap "Set time" to open the phone/browser clock. Empty means "not set".
@@ -125,6 +129,14 @@ export default async function () {
           field('First reminder after (days)', input({ name: 'reminder_first_days', type: 'number', min: 1, max: 60, value: S().reminder_first_days || '3' })),
           field('Second reminder after (days)', input({ name: 'reminder_second_days', type: 'number', min: 0, max: 90, value: S().reminder_second_days || '7' }), { hint: '0 turns the second reminder off' }),
           field('Send reminders at', timeField('reminder_hour', S().reminder_hour, 'Whenever the app is open'), { hint: 'Set a time to send once a day. Needs the daily job installed.', full: true }))),
+      sect('Low stock alerts',
+        sw('low_stock_sms', 'Text the owner when a part runs low', 'Sent once when a part reaches its minimum, and again when it runs out'),
+        h('small.muted', 'Goes to the number under \u201cSend the daily summary to\u201d below. Set each part\u2019s minimum on the Inventory page.')),
+      sect('Customer feedback',
+        h('div.form-grid',
+          field('Ask after pickup (days)', input({ name: 'feedback_days', type: 'number', min: 1, max: 30, value: S().feedback_days || '1' }), { hint: '1 means the day after they collect' }),
+          field('Send at', timeField('feedback_hour', S().feedback_hour || '10:00'), { hint: 'Needs the daily job installed. Turn the text on or off above, under Feedback request.' }),
+          field('Google review link (optional)', input({ name: 'review_link', type: 'url', value: S().review_link || '', placeholder: 'https://g.page/r/\u2026' }), { hint: 'Customers who give 4 or 5 stars are offered this link', full: true }))),
       sect('Tracking and sharing',
         sw('sms_track_link', 'Add tracking link to the first SMS', 'Customers can follow their repair online'),
         sw('whatsapp_on', 'Show WhatsApp button on orders', 'Opens WhatsApp with the message below'),
