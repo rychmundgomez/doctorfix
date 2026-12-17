@@ -44,7 +44,7 @@ test('rejects cross-site requests', async () => {
 
 let order; let customer;
 test('create an order: new customer, deposit, SMS, unique reference, idempotent retry', async () => {
-  const payload = { idempotencyKey: 'key-1', customer: { name: 'Kwame Mensah', phone: '0244123456' }, device: { category: 'Phone', brand: 'Apple', model: 'iPhone 12', imei: '3566' }, repair: { reportedProblem: 'Cracked screen', repairService: 'Screen Replacement', estimatedCost: 500, expectedDate: '2999-01-01' }, payment: { amount: 200, method: 'Mobile Money' } };
+  const payload = { idempotencyKey: 'key-1', customer: { name: 'Kwame Mensah', phone: '0244123456' }, device: { category: 'Phone', brand: 'Apple', model: 'iPhone 12', imei: '3566' }, repair: { reportedProblem: 'Cracked screen', repairService: 'Screen Replacement', estimatedCost: 500, expectedDate: '2999-01-01' }, payment: { amount: 250, method: 'Mobile Money' } };
   const r = await call('orders.create', payload);
   ok(r);
   assert.match(r.data.ref, /^DFX-\d{4}-0001$/);
@@ -56,13 +56,13 @@ test('create an order: new customer, deposit, SMS, unique reference, idempotent 
   assert.equal(fake.state.sheets.ORDERS.rows.length, 2); // header + one order
   const g = await call('orders.get', { id: r.data.id });
   order = g.data.order; customer = g.data.customer;
-  assert.equal(order.balance, 300);
+  assert.equal(order.balance, 250);
   assert.equal(order.paymentStatus, 'Partially Paid');
   assert.equal(g.data.history.length, 1);
 });
 
 test('returning customer is matched by phone, not duplicated', async () => {
-  const r = await call('orders.create', { customer: { name: 'Kwame M.', phone: '+233244123456' }, device: { brand: 'Samsung', model: 'A14' }, repair: { reportedProblem: 'No charge', estimatedCost: 120 } });
+  const r = await call('orders.create', { customer: { name: 'Kwame M.', phone: '+233244123456' }, device: { brand: 'Samsung', model: 'A14' }, repair: { reportedProblem: 'No charge', estimatedCost: 120 }, payment: { amount: 60, method: 'Cash' } });
   ok(r);
   assert.equal(fake.state.sheets.CUSTOMERS.rows.length, 2);
   assert.match(r.data.ref, /0002$/);
@@ -76,12 +76,12 @@ test('payments: partial, overpayment blocked, ledger never edited, balance maths
   const over = await call('payments.create', { orderId: order.id, amount: 400 });
   assert.equal(over.status, 400);
   ok(await call('payments.create', { orderId: order.id, amount: 150.5, method: 'Cash' }));
-  ok(await call('payments.create', { orderId: order.id, amount: 149.5, method: 'Cash' }));
+  ok(await call('payments.create', { orderId: order.id, amount: 99.5, method: 'Cash' }));
   const g = await call('orders.get', { id: order.id });
   assert.equal(g.data.order.balance, 0);
   assert.equal(g.data.order.paymentStatus, 'Fully Paid');
   assert.equal(g.data.payments.length, 3);
-  assert.equal(fake.state.sheets.PAYMENTS.rows.length, 4);
+  assert.equal(fake.state.sheets.PAYMENTS.rows.length, 5);
 });
 
 test('workflow: collection is blocked while a balance is owed, history is recorded, SMS sent once', async () => {
@@ -104,7 +104,7 @@ test('workflow: collection is blocked while a balance is owed, history is record
 
 test('SMS failure does not undo the business action; failed message can be retried', async () => {
   fake.state.smsFail = true;
-  const r = await call('orders.create', { customer: { name: 'Ama', phone: '0551112222' }, device: { brand: 'Tecno', model: 'Spark 10' }, repair: { reportedProblem: 'Battery', estimatedCost: 80 } });
+  const r = await call('orders.create', { customer: { name: 'Ama', phone: '0551112222' }, device: { brand: 'Tecno', model: 'Spark 10' }, repair: { reportedProblem: 'Battery', estimatedCost: 80 }, payment: { amount: 40, method: 'Cash' } });
   ok(r);
   assert.equal(r.data.sms, 'failed');
   fake.state.smsFail = false;
@@ -136,18 +136,18 @@ test('expenses, dashboard and reports reflect real records', async () => {
   const d = await call('dashboard.overview', { range: 'year' });
   ok(d);
   assert.equal(d.data.kpis.totalOrders, 3);
-  assert.equal(d.data.kpis.collected, 500);
+  assert.equal(d.data.kpis.collected, 600);
   assert.equal(d.data.kpis.expenses, 1420);
-  assert.equal(d.data.kpis.netProfit, -920);
+  assert.equal(d.data.kpis.netProfit, -820);
   assert.equal(d.data.kpis.completed, 1);
   assert.equal(d.data.kpis.avgRepairValue, 500);
-  assert.equal(d.data.kpis.outstanding, 650); // 120 (Samsung) + 80 (Tecno) + 450 (screen used on the Tecno order is added to its bill)
+  assert.equal(d.data.kpis.outstanding, 550); // 60 (Samsung) + 40 (Tecno) + 450 (screen used on the Tecno order is added to its bill)
   assert.equal(d.data.lowStock.length, 0);
   const a = await call('dashboard.analytics', { range: 'month' });
   ok(a);
-  assert.equal(a.data.paymentBreakdown.reduce((s, x) => s + x.total, 0), 500);
+  assert.equal(a.data.paymentBreakdown.reduce((s, x) => s + x.total, 0), 600);
   const f = await call('reports.financial', { range: 'year' });
-  assert.equal(f.data.totals.profit, -920);
+  assert.equal(f.data.totals.profit, -820);
   assert.equal(f.data.totals.invoiced, 1150);
   const s = await call('reports.sales', { range: 'year' });
   assert.ok(s.data.byBrand.some((x) => x.key === 'Apple'));
@@ -157,8 +157,8 @@ test('cancel keeps the record and flags money to refund; refund restores the led
   const o = (await call('orders.list', { q: 'Samsung' })).data.items[0];
   ok(await call('payments.create', { orderId: o.id, amount: 50 }));
   const c = await call('orders.cancel', { id: o.id, reason: 'Customer changed mind' });
-  assert.equal(c.data.refundDue, 50);
-  ok(await call('payments.create', { orderId: o.id, amount: 50, type: 'refund' }));
+  assert.equal(c.data.refundDue, 110);
+  ok(await call('payments.create', { orderId: o.id, amount: 110, type: 'refund' }));
   const g = await call('orders.get', { id: o.id });
   assert.equal(g.data.order.status, 'Cancelled');
   assert.equal(g.data.order.paymentStatus, 'Refunded');
@@ -256,19 +256,19 @@ test('audit log captured the important actions', async () => {
 });
 
 test('everything added to an order is added to its price automatically', async () => {
-  const c = await call('orders.create', { idempotencyKey: 'key-charges', customer: { name: 'Ato Quaye', phone: '0207778899' }, device: { brand: 'Tecno', model: 'Camon 20' }, repair: { reportedProblem: 'Broken screen', estimatedCost: 100 }, payment: { amount: 40, method: 'Cash' } });
+  const c = await call('orders.create', { idempotencyKey: 'key-charges', customer: { name: 'Ato Quaye', phone: '0207778899' }, device: { brand: 'Tecno', model: 'Camon 20' }, repair: { reportedProblem: 'Broken screen', estimatedCost: 100 }, payment: { amount: 50, method: 'Cash' } });
   ok(c);
   const id = c.data.id;
   let o = (await call('orders.get', { id })).data.order;
-  assert.equal(o.total, 100); assert.equal(o.balance, 60);
+  assert.equal(o.total, 100); assert.equal(o.balance, 50);
   const part = (await call('inventory.create', { name: 'Camon 20 Screen', category: 'Screens', qty: 3, minQty: 1, unitCost: 200, price: 300 })).data;
   ok(await call('inventory.use', { orderId: id, itemId: part.id, qty: 2 }));
   o = (await call('orders.get', { id })).data.order;
-  assert.equal(o.partsTotal, 600); assert.equal(o.total, 700); assert.equal(o.balance, 660);
+  assert.equal(o.partsTotal, 600); assert.equal(o.total, 700); assert.equal(o.balance, 650);
   const ch = await call('orders.addCharge', { id, kind: 'labour', description: 'Extra soldering', amount: 50 });
   ok(ch);
   o = (await call('orders.get', { id })).data.order;
-  assert.equal(o.labourTotal, 50); assert.equal(o.total, 750); assert.equal(o.balance, 710); assert.equal(o.base, 100);
+  assert.equal(o.labourTotal, 50); assert.equal(o.total, 750); assert.equal(o.balance, 700); assert.equal(o.base, 100);
   assert.equal((await call('orders.addCharge', { id, kind: 'part', description: 'x', amount: 5 })).status, 400);
   ok(await call('orders.removeCharge', { id, itemId: ch.data.id }));
   const g = await call('orders.get', { id });
@@ -392,7 +392,7 @@ test('busy times heat map returns a weekday-by-hour grid', async () => {
 test('first SMS carries the tracking link even when the saved template has none', async () => {
   ok(await call('settings.update', { settings: { sms_tpl_received: 'Hello {name}, {device} received. Order: {ref}' } }));
   const before = fake.state.sms.length;
-  ok(await call('orders.create', { idempotencyKey: 'key-track', customer: { name: 'Ama Track', phone: '0201112223' }, device: { category: 'Phone', brand: 'Apple', model: 'iPhone 11' }, repair: { reportedProblem: 'Battery', repairService: 'Battery', estimatedCost: 100, expectedDate: '2099-01-01' } }), 'order');
+  ok(await call('orders.create', { idempotencyKey: 'key-track', customer: { name: 'Ama Track', phone: '0201112223' }, device: { category: 'Phone', brand: 'Apple', model: 'iPhone 11' }, repair: { reportedProblem: 'Battery', repairService: 'Battery', estimatedCost: 100, expectedDate: '2099-01-01' }, payment: { amount: 50, method: 'Cash' } }), 'order');
   assert.equal(fake.state.sms.length, before + 1);
   assert.match(fake.state.sms.at(-1).message, /Track your repair: https:\/\/.+\/#\/track\?ref=DFX-/);
 });
@@ -412,16 +412,18 @@ test('pickup reminder: only ready orders, once per day', async () => {
 test('workflow settings change how orders and payments behave', async () => {
   const base = (k) => ({ idempotencyKey: k, customer: { name: 'Set Ting', phone: '0207654321' }, device: { category: 'Phone', brand: 'Tecno', model: 'Spark 10' }, repair: { reportedProblem: 'Screen', repairService: 'Screen', estimatedCost: 400, expectedDate: '2099-01-01' } });
   assert.equal((await call('settings.update', { settings: { order_prefix: 'x1' } })).status, 400);
-  ok(await call('settings.update', { settings: { order_prefix: 'drx', require_imei: true, require_deposit: true, min_deposit_percent: '25', payment_methods: 'Cash' } }));
+  ok(await call('settings.update', { settings: { order_prefix: 'drx', require_imei: true, min_deposit_percent: '60', payment_methods: 'Cash' } }));
   assert.equal((await call('orders.create', base('w1'))).status, 400); // no IMEI
   const withImei = (k, pay) => ({ ...base(k), device: { ...base(k).device, imei: '35123' }, payment: pay });
-  assert.equal((await call('orders.create', withImei('w2', { amount: 50, method: 'Cash' }))).status, 400); // under 25%
-  assert.equal((await call('orders.create', withImei('w3', { amount: 100, method: 'Mobile Money' }))).status, 400); // method off
-  const good = await call('orders.create', withImei('w4', { amount: 100, method: 'Cash' }));
+  assert.equal((await call('orders.create', withImei('w2', { amount: 200, method: 'Cash' }))).status, 400); // under 60%
+  assert.equal((await call('orders.create', withImei('w3', { amount: 240, method: 'Mobile Money' }))).status, 400); // method off
+  assert.equal((await call('orders.create', withImei('w3b', { amount: 400, method: 'Cash' }))).status, 400); // deposit equals workmanship
+  assert.equal((await call('orders.create', { ...base('w3c'), device: { ...base('w3c').device, imei: '35123' } })).status, 400); // no deposit
+  const good = await call('orders.create', withImei('w4', { amount: 240, method: 'Cash' }));
   ok(good, 'order'); assert.match(good.data.order?.ref || good.data.ref, /^DRX-\d{4}-0001$/);
   const meta = (await call('settings.get')).data.meta;
   assert.deepEqual(meta.paymentMethods, ['Cash']);
-  ok(await call('settings.update', { settings: { order_prefix: 'DFX', require_imei: false, require_deposit: false, min_deposit_percent: '0', payment_methods: meta.allPaymentMethods.join(',') } }));
+  ok(await call('settings.update', { settings: { order_prefix: 'DFX', require_imei: false, min_deposit_percent: '50', payment_methods: meta.allPaymentMethods.join(',') } }));
 });
 
 test('daily job: needs the secret; sends the closing summary once at the closing hour', async () => {
@@ -447,7 +449,7 @@ test('tracking shows status history without private details', async () => {
   assert.ok(full.customerStats.visits >= 1);
 });
 
-const newOrder = async (key, extra = {}) => { const r = await call('orders.create', { idempotencyKey: key, customer: { name: 'Ama Boateng', phone: '0201112233' }, device: { category: 'Phone', brand: 'Samsung', model: 'Galaxy A14' }, repair: { reportedProblem: 'Screen', estimatedCost: 300, expectedDate: '2999-01-01', ...extra }, payment: { amount: 0, method: 'Cash' } }); ok(r); return r.data; };
+const newOrder = async (key, extra = {}) => { const r = await call('orders.create', { idempotencyKey: key, customer: { name: 'Ama Boateng', phone: '0201112233' }, device: { category: 'Phone', brand: 'Samsung', model: 'Galaxy A14' }, repair: { reportedProblem: 'Screen', estimatedCost: 300, expectedDate: '2999-01-01', ...extra }, payment: { amount: (extra.estimatedCost ?? 300) / 2, method: 'Cash' } }); ok(r); return r.data; };
 
 test('low stock: the owner is texted once when a part hits its minimum, and again when it runs out', async () => {
   ok(await call('settings.update', { settings: { closing_sms_phone: '0245556677', low_stock_sms: true } }));
@@ -492,7 +494,7 @@ test('technician commission: rate x job amount on the chosen basis, only jobs fi
   row = (await get()).items.find((x) => x.id === t.id); assert.equal(row.amount, 330); assert.equal(row.commission, 33); // 430 bill - 100 part cost
   ok(await call('settings.update', { settings: { commission_basis: 'total', commission_paid_only: true } }));
   row = (await get()).items.find((x) => x.id === t.id); assert.equal(row.commission, 0); assert.equal(row.notCounted, 1); // balance still owed
-  ok(await call('payments.create', { orderId: o.id, amount: 430, method: 'Cash' }));
+  ok(await call('payments.create', { orderId: o.id, amount: 330, method: 'Cash' }));
   row = (await get()).items.find((x) => x.id === t.id); assert.equal(row.amount, 430); assert.equal(row.commission, 43);
   assert.equal((await call('technicians.commission', { range: 'week' }, {})).success, true);
   assert.equal((await call('settings.update', { settings: { commission_basis: 'bogus' } })).status, 400);
@@ -502,7 +504,7 @@ test('technician commission: rate x job amount on the chosen basis, only jobs fi
 test('feedback: SMS goes out the day after pickup, the link rates the order once, staff see the ratings', async () => {
   const run = (hour) => onRequest({ env: { ...fake.env, CRON_SECRET: 'cron-secret-123' }, request: new Request('https://crm.test/api', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cron-Secret': 'cron-secret-123', Origin: 'https://crm.test', 'CF-Connecting-IP': '10.9.9.9' }, body: JSON.stringify({ action: 'cron.run', data: { time: hour } }) }) }).then((r) => r.json());
   const o = await newOrder('fb-1', { estimatedCost: 100 });
-  ok(await call('payments.create', { orderId: o.id, amount: 100, method: 'Cash' }));
+  ok(await call('payments.create', { orderId: o.id, amount: 50, method: 'Cash' }));
   for (const s of ['In Progress', 'Ready for Collection', 'Collected']) ok(await call('orders.updateStatus', { id: o.id, status: s }));
   ok(await call('settings.update', { settings: { feedback_hour: '10:00', last_feedback_date: '', sms_on_feedback: true } }));
   let n = fake.state.sms.length;

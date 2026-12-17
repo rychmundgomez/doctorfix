@@ -76,7 +76,7 @@ export default async function () {
       const bal = Math.max(0, (Number(d.repair.estimatedCost) || 0) - (Number(d.payment.amount) || 0));
       return h('div.stack-sm', h('div.form-grid',
         field('Workmanship', bind(d.repair, 'estimatedCost', moneyInput({ value: d.repair.estimatedCost, autofocus: true })), { hint: 'Repair charge. Parts and extras are added later and raise the total.' }),
-        field(S().require_deposit === 'yes' ? `Deposit paid now *${Number(S().min_deposit_percent) ? ` (min ${Number(S().min_deposit_percent)}%)` : ''}` : 'Deposit paid now', bind(d.payment, 'amount', moneyInput({ id: 'p-amount', value: d.payment.amount }))),
+        field(`Deposit paid now (min ${minPct()}%)`, bind(d.payment, 'amount', moneyInput({ id: 'p-amount', value: d.payment.amount })), { hint: Number(d.repair.estimatedCost) ? `Between GHS ${need().toFixed(2)} and GHS ${(Number(d.repair.estimatedCost) - 0.01).toFixed(2)}` : 'Required once workmanship is entered' }),
         field('Paid by', select(meta.paymentMethods || ['Cash'], d.payment.method, { onchange: (e) => { d.payment.method = e.target.value; save(); } })),
         field('Ready by', bind(d.repair, 'expectedDate', input({ type: 'date', value: d.repair.expectedDate }))),
         techs.length ? field('Technician', select([['', 'Not assigned'], ...techs.map((t) => [t.id, t.name])], d.repair.technicianId, { onchange: (e) => { d.repair.technicianId = e.target.value; save(); } }), { full: true }) : null),
@@ -84,11 +84,13 @@ export default async function () {
     },
   ];
 
+  const minPct = () => Math.max(50, Number(S().min_deposit_percent) || 0);
+  const need = () => Math.ceil((Number(d.repair.estimatedCost) || 0) * minPct()) / 100;
   function validate() {
     const bad = [];
     if (d.step === 0) { if (!d.customer.name.trim()) bad.push(['c-name', 'Enter the customer’s name']); if (!/^\+?[\d\s-]{9,15}$/.test(d.customer.phone.trim())) bad.push(['c-phone', 'Enter a valid phone number']); }
     if (d.step === 1) { if (!d.device.brand.trim()) bad.push([0, 'Enter the brand']); if (!d.device.model.trim()) bad.push([1, 'Enter the model']); if (!d.repair.reportedProblem.trim()) bad.push([2, 'Describe the problem']); if (S().require_imei === 'yes' && !String(d.device.imei || '').trim()) bad.push(['d-imei', 'IMEI / serial is required']); }
-    if (d.step === 2) { const dep = Number(d.payment.amount) || 0, est = Number(d.repair.estimatedCost) || 0; if (dep > 0 && est > 0 && dep > est) bad.push([0, 'The deposit is more than the price']); if (S().require_deposit === 'yes' && est > 0) { const pct = Number(S().min_deposit_percent) || 0, need = Math.ceil(est * pct) / 100; if (dep <= 0 || dep + 0.001 < need) bad.push(['p-amount', pct ? `Deposit of at least GHS ${need.toFixed(2)} (${pct}%) is required` : 'A deposit is required']); } }
+    if (d.step === 2) { const dep = Number(d.payment.amount) || 0, est = Number(d.repair.estimatedCost) || 0; if (est > 0) { if (dep + 0.001 < need()) bad.push(['p-amount', `Deposit of at least GHS ${need().toFixed(2)} (${minPct()}%) is required`]); else if (dep >= est) bad.push(['p-amount', 'The deposit must be less than the workmanship']); } }
     return bad;
   }
   function showErrors(bad) {

@@ -31,7 +31,7 @@ if (process.env.SEED !== '0') {
   const flow = [[], ['In Progress'], ['In Progress', 'Ready for Collection'], ['In Progress', 'Ready for Collection', 'Collected'], [], ['In Progress']];
   for (let i = 0; i < 6; i++) {
     const [category, brand, model, reportedProblem, repairService, est] = devs[i];
-    const r = await call('orders.create', { idempotencyKey: `seed-${i}`, customer: { name: people[i][0], phone: people[i][1] }, device: { category, brand, model, imei: `35${i}9${i}4021884${i}`, colour: ['Black', 'Blue', 'White'][i % 3] }, repair: { reportedProblem, repairService, estimatedCost: est, technicianId: i % 2 ? t2 : t1, expectedDate: i === 1 ? '2020-01-02' : '2999-12-31' }, payment: i % 3 === 0 ? { amount: Math.round(est / 2), method: 'Mobile Money' } : undefined });
+    const r = await call('orders.create', { idempotencyKey: `seed-${i}`, customer: { name: people[i][0], phone: people[i][1] }, device: { category, brand, model, imei: `35${i}9${i}4021884${i}`, colour: ['Black', 'Blue', 'White'][i % 3] }, repair: { reportedProblem, repairService, estimatedCost: est, technicianId: i % 2 ? t2 : t1, expectedDate: i === 1 ? '2020-01-02' : '2999-12-31' }, payment: i % 3 === 0 ? { amount: Math.round(est / 2), method: 'Mobile Money' } : est > 0 ? { amount: Math.ceil(est / 2), method: 'Cash' } : undefined });
     for (const s of flow[i]) { if (s === 'Collected') await call('payments.create', { orderId: r.id, amount: (await call('orders.get', { id: r.id })).order.balance, method: 'Cash' }).catch(() => {}); await call('orders.updateStatus', { id: r.id, status: s }); }
     if (i === 3) await call('inventory.use', { orderId: r.id, itemId: ids[2], qty: 1 }).catch(() => {});
   }
